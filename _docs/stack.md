@@ -22,6 +22,8 @@
 - `core.governance`: signed authority reset, quorum/role-separated governance approvals, action/policy digests and epoch recovery validation
 - `core.engine`: orchestration and identity/capability-bound authorization paths with dynamic authority enforcement
 - `core.storage`: audit/rate/spend state plus identity, capability, graph, authority history, resets, persisted governance approvals, governed policy publication records and immutable policy-control actions
+- `core.usdc`: exact six-decimal USDC normalization, integer base units, network/token allowlists and EVM address/hash validation
+- `core.hosted_usdc`: hosted USDC request normalization into a canonical ActionIntent with ERC-20 transfer calldata bound to the signed action
 
 ## Evidence and authorization
 
@@ -35,6 +37,7 @@
 - Local fail-closed adapter
 - Dependency-light EVM adapter and RPC path
 - Solana execution adapter and RPC path
+- Base Sepolia EVM network registration (chain ID 84532; alias `base_sepolia`)
 - Execution receipts and confirmation monitoring
 
 ## Integrations
@@ -42,6 +45,13 @@
 - x402 payment parser
 - CoinMarketCap RWA adapter under `adapters/cmc`
 - Hackathon-specific material under `hackathons/`
+
+## Hosted USDC pilot status
+
+- Base Sepolia transaction payload generation is implemented; ERC-20 `transfer(address,uint256)` calldata is deterministic and binds the recipient and integer amount.
+- The hosted flow uses the existing policy, capability, one-time execution authorization, fail-closed router and signed execution receipt path.
+- The test broadcaster is a callback. A live Base Sepolia broadcast requires an operator-configured RPC endpoint and funded test wallet; no private key or funded wallet is stored in the repository.
+- Payload generation and mocked execution tests do not constitute evidence of a live on-chain transfer.
 
 ## Testing convention
 
