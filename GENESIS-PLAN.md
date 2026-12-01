@@ -37,17 +37,13 @@
 - Записан `GENESIS-PLAN.md` (commit 4ad00d7).
 
 **Требуется сделать (в порядке приоритета):**
-1. **P0 — Live-платёж:** закрыть acceptance criteria из `PROJECT_CONTEXT.md` на ветке `pilot/hosted-usdc-authorizations`: зелёные CI-джобы (`test`, `contracts`, `container`, `anna-ui`), затем один явно одобренный низкоценный USDC-перевод на Base Sepolia с on-chain подтверждением и независимой проверкой подписанного execution receipt. **Без этого коммерческий продукт не существует.**
-2. **P0 — Хостинг:** поднять публичный инстанс API (минимум: `/v1/check`, `/v1/public-key`, `/health`) за стабильным доменом. Коммерческий продукт = хостинг + SLA, не GitHub-репозиторий.
-3. **P1 — Verigate Console (MVP):** web-dashboard: политики, live audit trail, браузерная (offline) проверка Ed25519-receipt. Это то, что покупает enterprise: *«покажи мне доказательство»*.
-4. **P1 — Agent SDK:** интеграция в ≤5 строк (`verigate.protect(intent)`), плюс миграционный путь из `agent-guardrail` `@enforce()`.
-5. **P2 — Session-Channel adapter (MPP-style):** лимит сессии → offchain поток → onchain сеттлмент. Соответствует рыночному тренду session-based payments 2026–2027.
-6. **P2 — Landing + тарифы:** сайт с прозрачной ценовой моделью и self-service onboarding (см. §6).
+1. **P0 — Live-платёж:** закрыть acceptance criteria из `PROJECT_CONTEXT.md` на ветке `pilot/hosted-usdc-authorizations`: зелёные CI-джобы, затем один явно одобренный низкоценный USDC-перевод на Base Sepolia с on-chain подтверждением и независимой проверкой подписанного execution receipt. **Без этого коммерческий продукт не существует.**
+2. **P0 — Хостинг:** поднять публичный инстанс API за стабильным доменом. Коммерческий продукт = хостинг + SLA, не GitHub-репозиторий.
+3. **P1 — Verigate Console (MVP):** web-dashboard: политики, live audit trail, браузерная offline-проверка Ed25519-receipt.
+4. **P1 — Agent SDK:** интеграция в ≤5 строк, плюс миграционный путь из `agent-guardrail`.
+5. **P2 — Session-Channel adapter (MPP-style):** лимит сессии → offchain поток → onchain сеттлмент.
+6. **P2 — Landing + тарифы:** сайт с self-service onboarding (см. §6).
 7. **P3 — Биллинг:** metered per-authorization billing (Stripe) поверх hosted API.
-
-**Заблокировано / риски:**
-- Live-платёж требует операторского RPC Base Sepolia и funded test wallet вне репозитория — операционное решение владельца, не код. Обходной путь: до готовности кошелька — прогонять полный цикл на mock-broadcast, но публично честно называть это test-execution, не live-платежом (правило AGENTS.md: никогда не завышать статус исполнения).
-- Merge веток `pilot/hosted-usdc-authorizations` и `genesis/commercial-plan` в `main` — только после зелёного CI и live-подтверждения.
 
 **Консенсус решений (зафиксирован, не пересуживать без причины):**
 - Verigate — ядро и категория «Agent Authorization Layer». Не перестраивать, а упаковывать.
@@ -149,15 +145,14 @@ flowchart TD
 - **Первый клиент:** (a) x402-сервис-провайдеры на Base (45% x402-транзакций) — им нужен governance-badge для enterprise-клиентов; (b) команды agent-frameworks, которым клиенты запрещают «агента с неограниченным кошельком».
 - **Первая выручка (реалистично):** Team-tier подписки от платформ, запускающих платящих агентов, + консалтинг по внедрению governance в первые 2–3 enterprise (финансирует разработку).
 - **Стратегия роста:** OSS-доверие → хакатоны как GTM/track-record (packs, не форки) → контент-репозитории как дистрибуция → hosted-подписка → стандарт.
-- **Защита от копирования:** (1) fail-closed семантика с годами вылизанных краевых случаев (replay, tamper, expiry, nonce-consumption) — уже готова; (2) offline-верификация «не доверяй нашему серверу» — редкая архитектурная честность; (3) публичная evidence-культура (Anna-записи честно размечены) — доверие не копируется кодом; (4) protocol-agnostic — конкурент, привязанный к одному рельсу, проигрывает смене рельса.
+- **Защита от копирования:** (1) fail-closed семантика с вылизанными краевыми случаями (replay, tamper, expiry, nonce-consumption) — уже готова; (2) offline-верификация «не доверяй нашему серверу» — редкая архитектурная честность; (3) публичная evidence-культура (Anna-записи честно размечены) — доверие не копируется кодом; (4) protocol-agnostic — конкурент, привязанный к одному рельсу, проигрывает смене рельса.
 
 ## 7. Roadmap — MVP за 10 дней (коммерческий, не хакатонный)
 
 | День | Задача | Критерий готовности |
 |---|---|---|
-| 1 | Зелёный CI на `pilot/hosted-usdc-authorizations` (4 джобы) | Все джобы зелёные на head ✅ 2026-12-01 |
+| 1 | Зелёный CI на `pilot/hosted-usdc-authorizations` (4 джобы) | Все джобы зелёные на head — ✅ выполнено 2026-12-01 (head `c7d6bbc`, прогон 46633460423) |
 | 2 | Один одобренный низкоценный test-USDC на Base Sepolia + on-chain подтверждение + независимая проверка подписанного receipt | Tx hash + верифицированный receipt зафиксированы в checkpoint |
-| 3 | Hosted API за публичным доменом: `/v1/check`, `/v1/public-key`, `/health` | Внешний curl с таймзоны клиента работает |
 | 3 | Hosted API за публичным доменом: `/v1/check`, `/v1/public-key`, `/health` | Внешний curl с таймзоны клиента работает |
 | 4 | Tenant-изоляция + API-ключи + rate limits | Разные ключи не видят чужих политик |
 | 5 | Verigate Console MVP: список политик, live audit trail | Открытие в браузере, обновление в реальном времени |
