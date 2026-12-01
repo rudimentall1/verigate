@@ -103,7 +103,7 @@ class HostedUsdcEndToEndTest(unittest.TestCase):
         )
         self.assertEqual(len(broadcasted), 1)
         self.assertEqual(broadcasted[0]["chain_id"], 84532)
-        self.assertEqual(execution_receipt.status, "SUBMITTED")
+        self.assertEqual(execution_receipt.payload["status"], "SUBMITTED")
         receipt_dict = execution_receipt.as_dict()
         receipt_ok, receipt_reason = verify_attestation(receipt_dict, self.public)
         self.assertTrue(receipt_ok, receipt_reason)
