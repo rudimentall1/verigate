@@ -123,7 +123,7 @@ class HostedUsdcEndToEndTest(unittest.TestCase):
         action = self._action(payee="0x2222222222222222222222222222222222222222")
         tx = action.intent.metadata["evm_transaction"]
         self.assertEqual(action.intent.target, "0x2222222222222222222222222222222222222222")
-        self.assertEqual(tx["data"][10:74], "2" * 40 .rjust(64, "0"))
+        self.assertEqual(tx["data"][10:74], "0" * 24 + "2" * 40)
         artifacts = self._authorization(action)
         authorization = artifacts["execution_authorization"]
         payload = dict(authorization["payload"])
