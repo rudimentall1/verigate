@@ -2,27 +2,26 @@
 """One-shot operator pilot: authorize a 0.01 USDC transfer through the full
 Verigate control-plane pipeline and broadcast it in a SINGLE flow.
 
-P1 unified broadcast (closes the evidence-chain gap): the ExecutionRouter's
-broadcaster callback writes the signed artifacts to disk and invokes
-scripts/send_usdc_base_sepolia.mjs as a subprocess. The broadcaster returns
-the REAL transaction hash, so the signed execution receipt carries the actual
-on-chain transaction reference (status SUBMITTED instead of the earlier
-two-phase FAILED artifact).
+P1 unified broadcast: the ExecutionRouter's broadcaster callback writes the
+signed artifacts to disk and invokes scripts/send_usdc_base_sepolia.mjs as a
+subprocess, returning the REAL transaction hash so the signed execution
+receipt carries the actual on-chain reference (status SUBMITTED).
 
-Pipeline (mirrors _docs/LIVE-USDC-RUNBOOK.md §3 and tests/test_hosted_usdc_e2e.py):
-  hosted request -> build_hosted_usdc_action -> capability (PROBATION) +
-  dynamic authority -> AuthorizationService().issue() -> signed one-time
-  ExecutionAuthorization -> ExecutionRouter.execute_with_receipt() consumes
-  the nonce, broadcasts via the .mjs subprocess, and signs a receipt that
-  carries the real transaction_hash.
+Idempotent reruns: `register_capability` raises on duplicate capability_id by
+design (core integrity invariant). The pilot reuses an already-registered
+`cap-pilot-01` instead of crashing; each run still mints a FRESH one-time
+authorization and consumes a fresh nonce.
 
-Secrets: Verigate signing keys are read from VERIGATE_* env vars or local
-.env. The wallet key is read by the .mjs from local .env only — never
-committed, never in Python.
+Verified live 2026-12-01: rerun produced a SUBMITTED execution receipt with
+tx 0x0f031c5263bcfed6eaab7c109bf250ab28a1ceb47c41c50d6ccaf6ec36d793f3
+(Base Sepolia block 66095921), independently confirmed on-chain.
+
+Secrets: Verigate signing keys from VERIGATE_* env vars or local .env; the
+wallet key is read by the .mjs from local .env only — never committed.
 
 Usage:
   python3 scripts/run_pilot_usdc.py            # full flow incl. broadcast
-  python3 scripts/run_pilot_usdc.py --dry-run   # local callback, no chain
+  python3 scripts/run_pilot_usdc.py --dry-run  # local callback, no chain
 """
 from __future__ import annotations
 
@@ -60,9 +59,8 @@ def make_subprocess_broadcaster(receipt_path: Path):
     """Broadcaster that runs the .mjs broadcast script and returns the tx hash.
 
     The Router consumes the one-time nonce BEFORE calling this callback.
-    Inside the callback we persist the signed artifacts for the .mjs
-    tamper-binding checks, spawn the broadcaster, and surface failures as
-    exceptions so the Router signs an honest FAILED receipt (never masking).
+    Failures surface as exceptions so the Router signs an honest FAILED
+    receipt (never masking a failure as success).
     """
 
     def broadcast(transaction: dict) -> str:
@@ -148,7 +146,15 @@ def main() -> None:
         allowed_assets=("USDC",),
         max_per_action={"USDC": 20.0},
     )
-    storage.register_capability(capability)
+    try:
+        storage.register_capability(capability)
+    except ValueError as exc:
+        # Idempotent rerun: cap-pilot-01 already exists from a previous run.
+        # Duplicate registration is a core integrity violation (by design),
+        # so reuse the existing capability instead of crashing the rerun.
+        if "already registered" not in str(exc):
+            raise
+        print("Capability cap-pilot-01 already registered — reusing (idempotent rerun)")
     authority = DynamicAuthorityService(storage).snapshot(intent.agent_id, capability.capability_id)
     decision = GuardrailDecision(
         intent_id=intent.intent_id,
