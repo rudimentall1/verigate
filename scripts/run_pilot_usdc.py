@@ -1,24 +1,28 @@
 #!/usr/bin/env python3
 """One-shot operator pilot: authorize a 0.01 USDC transfer through the full
-Verigate control-plane pipeline and emit the exact on-chain tx envelope.
+Verigate control-plane pipeline and broadcast it in a SINGLE flow.
 
-Pipeline (mirrors _docs/LIVE-USDC-RUNBOOK.md §3 and the CI-tested e2e test
-tests/test_hosted_usdc_e2e.py):
+P1 unified broadcast (closes the evidence-chain gap): the ExecutionRouter's
+broadcaster callback writes the signed artifacts to disk and invokes
+scripts/send_usdc_base_sepolia.mjs as a subprocess. The broadcaster returns
+the REAL transaction hash, so the signed execution receipt carries the actual
+on-chain transaction reference (status SUBMITTED instead of the earlier
+two-phase FAILED artifact).
+
+Pipeline (mirrors _docs/LIVE-USDC-RUNBOOK.md §3 and tests/test_hosted_usdc_e2e.py):
   hosted request -> build_hosted_usdc_action -> capability (PROBATION) +
   dynamic authority -> AuthorizationService().issue() -> signed one-time
   ExecutionAuthorization -> ExecutionRouter.execute_with_receipt() consumes
-  the nonce and hands the exact authorized tx envelope to the broadcaster.
-
-Outputs data/pilot_receipt.json (execution authorization, execution receipt,
-tx envelope) for scripts/send_usdc_base_sepolia.mjs.
+  the nonce, broadcasts via the .mjs subprocess, and signs a receipt that
+  carries the real transaction_hash.
 
 Secrets: Verigate signing keys are read from VERIGATE_* env vars or local
-.env. The wallet key is NEVER used here — only the broadcast script (.mjs)
-touches it, from local .env only.
+.env. The wallet key is read by the .mjs from local .env only — never
+committed, never in Python.
 
 Usage:
-  python3 scripts/run_pilot_usdc.py --dry-run   # authorize + local callback, no chain
-  python3 scripts/run_pilot_usdc.py             # authorize + emit tx envelope for broadcast
+  python3 scripts/run_pilot_usdc.py            # full flow incl. broadcast
+  python3 scripts/run_pilot_usdc.py --dry-run   # local callback, no chain
 """
 from __future__ import annotations
 
@@ -26,6 +30,7 @@ import argparse
 import datetime
 import json
 import os
+import subprocess
 import sys
 from pathlib import Path
 
@@ -48,6 +53,58 @@ USDC_BASE_SEPOLIA = "0x036cbd53842c5426634e7929541ec2318f3dcf7e"
 AMOUNT = "0.01"
 TOKEN_ALLOWLIST = {"base-sepolia": USDC_BASE_SEPOLIA}
 DATA_DIR = Path("data")
+BROADCAST_SCRIPT = Path("scripts/send_usdc_base_sepolia.mjs")
+
+
+def make_subprocess_broadcaster(receipt_path: Path):
+    """Broadcaster that runs the .mjs broadcast script and returns the tx hash.
+
+    The Router consumes the one-time nonce BEFORE calling this callback.
+    Inside the callback we persist the signed artifacts for the .mjs
+    tamper-binding checks, spawn the broadcaster, and surface failures as
+    exceptions so the Router signs an honest FAILED receipt (never masking).
+    """
+
+    def broadcast(transaction: dict) -> str:
+        receipt_path.parent.mkdir(parents=True, exist_ok=True)
+        receipt_path.write_text(
+            json.dumps(
+                {
+                    "generated_at": datetime.datetime.now(datetime.timezone.utc).isoformat(),
+                    "payment": PAYMENT_FACTS[0],
+                    "execution_authorization": AUTHORIZATION[0],
+                    "tx_envelope": transaction,
+                    "dry_run": False,
+                },
+                indent=2,
+                default=str,
+            ),
+            encoding="utf-8",
+        )
+        env = dict(os.environ)
+        env["VERIGATE_PILOT_AUTH"] = str(receipt_path)
+        proc = subprocess.run(
+            ["node", str(BROADCAST_SCRIPT)],
+            capture_output=True,
+            text=True,
+            env=env,
+        )
+        if proc.returncode != 0:
+            raise RuntimeError(
+                f"broadcast subprocess failed (exit {proc.returncode}): {proc.stderr.strip()}"
+            )
+        result = json.loads(proc.stdout)
+        tx_hash = result.get("transaction_hash")
+        if not tx_hash:
+            raise RuntimeError(f"broadcaster returned no transaction_hash: {proc.stdout.strip()}")
+        return tx_hash
+
+    return broadcast
+
+
+# Populated in main() after authorization; the broadcaster closure reads them.
+PAYMENT_FACTS: list[dict] = []
+AUTHORIZATION: list[dict] = []
 
 
 def main() -> None:
@@ -80,8 +137,8 @@ def main() -> None:
     )
     action = build_hosted_usdc_action(request, expected_token_contracts=TOKEN_ALLOWLIST)
     intent = action.intent
+    PAYMENT_FACTS.append(action.payment.as_dict())
 
-    # Capability in PROBATION (10% of ceiling); $20 ceiling permits $0.01.
     capability = Capability(
         capability_id="cap-pilot-01",
         agent_id=intent.agent_id,
@@ -114,9 +171,8 @@ def main() -> None:
     if authorization is None:
         print("No execution authorization minted — aborting.", file=sys.stderr)
         sys.exit(2)
+    AUTHORIZATION.append(authorization)
 
-    # Independently verify the signed authorization before execution
-    # (product invariant: verify, never trust even ourselves).
     valid, reason = verify_execution_authorization(authorization, public)
     if not valid:
         print("Authorization failed independent verification:", reason, file=sys.stderr)
@@ -126,35 +182,23 @@ def main() -> None:
         print("Broadcast (local callback):", json.dumps(transaction, indent=2))
         return "0xdry-run-no-chain"
 
-    broadcaster = local_broadcast if args.dry_run else (lambda tx: None)
+    receipt_path = DATA_DIR / "pilot_receipt.json"
+    broadcaster = local_broadcast if args.dry_run else make_subprocess_broadcaster(receipt_path)
     execution_receipt = router.execute_with_receipt(authorization, broadcaster)
-    if execution_receipt is None:
-        print("Execution router returned no receipt — aborting.", file=sys.stderr)
-        sys.exit(2)
-
     receipt_dict = execution_receipt.as_dict()
     receipt_ok, receipt_reason = verify_attestation(receipt_dict, public)
     if not receipt_ok:
         print("Execution receipt failed verification:", receipt_reason, file=sys.stderr)
         sys.exit(2)
 
-    DATA_DIR.mkdir(parents=True, exist_ok=True)
-    out = {
-        "generated_at": datetime.datetime.now(datetime.timezone.utc).isoformat(),
-        "payment": action.payment.as_dict(),
-        "execution_authorization": authorization,
-        "execution_receipt": receipt_dict,
-        "tx_envelope": intent.metadata["evm_transaction"],
-        "dry_run": args.dry_run,
-    }
-    out_path = DATA_DIR / "pilot_receipt.json"
-    out_path.write_text(json.dumps(out, indent=2, default=str), encoding="utf-8")
     print("Decision: ALLOW (verified)")
-    print("Authorization independently verified: yes")
     print("Execution receipt:", execution_receipt.payload["status"])
-    print("Pilot receipt saved:", out_path)
-    if not args.dry_run:
-        print("Next: VERIGATE_PILOT_AUTH=%s node scripts/send_usdc_base_sepolia.mjs" % out_path)
+    print("Transaction ref:", execution_receipt.payload.get("transaction_ref"))
+    if execution_receipt.payload.get("error"):
+        print("Error (honest):", execution_receipt.payload["error"], file=sys.stderr)
+    print("Pilot receipt saved:", receipt_path)
+    if execution_receipt.payload["status"] == "FAILED":
+        sys.exit(3)
     storage.close()
 
 
