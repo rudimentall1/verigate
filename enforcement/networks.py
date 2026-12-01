@@ -22,6 +22,7 @@ class UnsupportedNetworkError(ValueError):
 DEFAULT_NETWORKS: tuple[NetworkDescriptor, ...] = (
     NetworkDescriptor("ethereum", "evm", 1, "ETH", True, ("mainnet", "eth")),
     NetworkDescriptor("base", "evm", 8453, "ETH", True),
+    NetworkDescriptor("base-sepolia", "evm", 84532, "ETH", True, ("base_sepolia",)),
     NetworkDescriptor("arbitrum", "evm", 42161, "ETH", True, ("arbitrum-one",)),
     NetworkDescriptor("optimism", "evm", 10, "ETH", True, ("op",)),
     NetworkDescriptor("polygon", "evm", 137, "POL", True, ("matic",)),
