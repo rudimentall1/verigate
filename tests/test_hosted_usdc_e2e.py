@@ -16,6 +16,7 @@ from enforcement.networks import NetworkRegistry
 from enforcement.router import ExecutionRouter
 
 
+BASE_SEPOLIA_USDC = "0x036CbD53842c5426634e7929541eC2318f3dCF7e"
 BASE_USDC = "0xA0b86991c6218b36c1d19d4a2e9eb0ce3606eb48"
 PAYEE = "0x1111111111111111111111111111111111111111"
 
@@ -41,7 +42,7 @@ class HostedUsdcEndToEndTest(unittest.TestCase):
         values = {
             "agent_id": "pilot-agent",
             "network": "base-sepolia",
-            "token_contract": "0x036CbD53842c5426634e7929541eC2318f3dCF7e",
+            "token_contract": BASE_SEPOLIA_USDC,
             "payee": PAYEE,
             "amount": "1.250000",
             "resource": "invoice:e2e-001",
@@ -50,7 +51,7 @@ class HostedUsdcEndToEndTest(unittest.TestCase):
         values.update(overrides)
         return build_hosted_usdc_action(
             HostedUsdcRequest(**values),
-            expected_token_contracts={"base-sepolia": values["token_contract"]},
+            expected_token_contracts={"base-sepolia": BASE_SEPOLIA_USDC},
         )
 
     def _authorization(self, action):
@@ -61,7 +62,9 @@ class HostedUsdcEndToEndTest(unittest.TestCase):
             allowed_targets=(action.intent.target,),
             allowed_networks=(action.intent.network,),
             allowed_assets=("USDC",),
-            max_per_action={"USDC": 10.0},
+            # New capabilities start in PROBATION at 10% authority. A $20
+            # ceiling therefore permits this $1.25 test payment (effective $2).
+            max_per_action={"USDC": 20.0},
         )
         self.storage.register_capability(capability)
         authority = DynamicAuthorityService(self.storage).snapshot(
@@ -110,11 +113,11 @@ class HostedUsdcEndToEndTest(unittest.TestCase):
             {"payee": "0x2222222222222222222222222222222222222222"},
             {"amount": "1.2500011"},
             {"token_contract": "0x1111111111111111111111111111111111111111"},
-            {"network": "ethereum", "token_contract": "0xA0b86991c6218b36c1d19d4a2e9eb0ce3606eb48"},
+            {"network": "ethereum", "token_contract": BASE_USDC},
         )
         for overrides in cases:
             with self.subTest(overrides=overrides):
-                with self.assertRaises(Exception):
+                with self.assertRaises(ValueError):
                     self._action(**overrides)
 
     def test_expired_authorization_is_rejected_without_broadcast(self):
@@ -126,7 +129,7 @@ class HostedUsdcEndToEndTest(unittest.TestCase):
         tampered = dict(authorization)
         tampered["payload"] = payload
         broadcasted = []
-        with self.assertRaises(PermissionError):
+        with self.assertRaises(ValueError):
             self.router.execute(tampered, lambda tx: broadcasted.append(tx))
         self.assertEqual(broadcasted, [])
 
