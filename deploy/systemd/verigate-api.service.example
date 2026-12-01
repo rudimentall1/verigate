@@ -1,0 +1,20 @@
+[Unit]
+Description=Verigate Hosted API (authorization layer for agentic payments)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=root
+WorkingDirectory=/root/verigate
+EnvironmentFile=/root/verigate/.env
+ExecStart=/root/verigate/.venv/bin/uvicorn api.main:app --host 0.0.0.0 --port 8000
+Restart=always
+RestartSec=5
+NoNewPrivileges=true
+ProtectSystem=strict
+ReadWritePaths=/root/verigate/data /root/verigate/keys
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target
