@@ -36,6 +36,14 @@ class HostedUsdcAction:
     intent: ActionIntent
 
 
+def _erc20_transfer_calldata(payee: str, amount_units: int) -> str:
+    """Encode transfer(address,uint256) without a mutable ABI dependency."""
+    selector = "a9059cbb"
+    address_word = payee[2:].lower().rjust(64, "0")
+    amount_word = format(amount_units, "064x")
+    return "0x" + selector + address_word + amount_word
+
+
 def build_hosted_usdc_action(
     request: HostedUsdcRequest,
     *,
@@ -44,9 +52,11 @@ def build_hosted_usdc_action(
     """Normalize a hosted request and bind every payment fact to the intent.
 
     The canonical payment is duplicated into intent metadata and the exact
-    amount is carried in ``amount_exact``. This keeps legacy policy code
-    compatible while preventing a downstream caller from replacing the token,
-    payee, network, or amount after authorization.
+    amount is carried in ``amount_exact``. The generated ERC-20 transfer is
+    also committed to the signed action: token contract is the transaction
+    target, payee and integer amount are encoded in calldata, and chain ID is
+    explicit. This keeps legacy policy code compatible while preventing a
+    downstream caller from replacing payment facts after authorization.
     """
     if not isinstance(request.agent_id, str) or not request.agent_id.strip():
         raise ValueError("agent_id must be a non-empty string")
@@ -61,6 +71,13 @@ def build_hosted_usdc_action(
     metadata = dict(request.metadata or {})
     metadata["verigate_payment"] = payment_dict
     metadata["payment_amount_units"] = str(payment.amount_units)
+    metadata["network_family"] = "evm"
+    metadata["evm_transaction"] = {
+        "chain_id": payment.chain_id,
+        "to": payment.token_contract,
+        "value_wei": 0,
+        "data": _erc20_transfer_calldata(payment.payee, payment.amount_units),
+    }
     intent = ActionIntent(
         agent_id=request.agent_id.strip(),
         action_type="payment",
