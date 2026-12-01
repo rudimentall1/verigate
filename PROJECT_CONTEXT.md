@@ -17,6 +17,79 @@
 - No private key, funded test wallet or RPC credential is committed to the repository. No live transaction has been broadcast.
 - Real-money and production deployment actions remain out of scope unless explicitly approved.
 
+## Grok review: findings worth preserving (2026-12-01)
+
+### Assessment of the existing product
+
+Grok's review described Verigate's core as unusually complete for an independent protocol project. The valuable implemented foundation it identified was:
+
+- Agent identity and capability/authority graph.
+- Deterministic YAML policy evaluation.
+- One-time Ed25519-signed `ExecutionAuthorization`.
+- Fail-closed enforcement boundary: execution must not proceed without valid authorization.
+- Action-bound authorization and replay/expiry protections.
+- Outcome/execution attestation and independently verifiable offline proofs.
+- Audit/spend tracking, FastAPI surface, governance mechanisms and adversarial tests.
+
+**Strategic conclusion:** Verigate's product identity is the authorization and enforcement layer between autonomous agents and consequential actions. It is not another agent framework, wallet, or generic risk-scoring service. Extend the existing authority → policy → authorization → enforcement → evidence lifecycle; do not rebuild the core.
+
+These are Grok's assessment statements, not a fresh independent code audit. Revalidate implementation claims against the current branch and CI before using them as externally verified marketing claims.
+
+### Gaps Grok identified
+
+The main gap was the distance between a strong protocol core and a commercially demonstrable hosted product:
+
+- No independently evidenced end-to-end USDC payment had yet passed through Verigate authorization and enforcement.
+- x402 support was characterized as a parser/protocol foothold, not a complete payment rail.
+- Hosted API and multi-tenant operation needed production hardening before external customer use.
+- Local-disk key storage was identified as below a mature production security posture; plan a KMS/HSM-backed key-management path.
+- Enforcement adapters must not be bypassable by alternate execution paths.
+- Child processes and delegated tools need stronger transitive authority confinement.
+- External production usage, independent security review and load testing were limited or absent.
+
+Treat these as security/product workstreams, not as permission to replace existing integrations. Prioritize issues according to the actual deployment threat model and verify current status before implementation.
+
+### Market and initial buyer hypothesis
+
+Grok recommended starting with infrastructure for agent-wallet and x402 platforms, where a buyer needs to constrain and audit agent-initiated payments or other wallet actions.
+
+Potential companies named for discovery/outreach (prospects only; not confirmed buyers or customers):
+
+- Circle Agent Stack
+- Coinbase Agentic / CDP
+- Crossmint
+- Valta
+- Openfort
+- Catena Labs
+- Natural
+- AgentCash
+- Privy
+- Ampersend / Sponge
+
+Target roles: engineering, product and infrastructure/security leads responsible for agent wallets, payment execution or transaction authorization. Validate actual pain, integration fit, budget and buyer access before treating this as a qualified pipeline.
+
+### Commercial pilot proposed by Grok
+
+The narrow paid-pilot offer was a hosted authorization and enforcement path for one USDC payment rail:
+
+1. Hosted `/authorize` endpoint for an agent/action request.
+2. Tenant, identity, capability and deterministic policy checks.
+3. One-time Ed25519-signed execution authorization bound to the exact action.
+4. Fail-closed enforcement at the execution boundary.
+5. One working USDC payment rail (x402 compatibility can be added where it materially helps the buyer).
+6. Signed execution receipt that a customer can verify independently/offline.
+
+Grok's suggested pilot duration was approximately two weeks. Its initial price range was USD 5,000–15,000; the refined working target discussed was USD 8,000–12,000. This is a pricing hypothesis to validate in customer discovery, not established market pricing or committed revenue.
+
+### Product strategy derived from the review
+
+- Sell the enforceable control point and independently verifiable evidence, not a broad promise of autonomous-agent security.
+- Demonstrate one complete, observable path before expanding payment rails or adding broad features.
+- The key proof is not merely generating calldata or passing mocked tests: it is a controlled end-to-end execution in which Verigate authorizes the exact USDC transfer, blocks invalid/replayed/expired or tampered actions, and produces a receipt independently verified against the actual outcome.
+- Keep hosted multi-tenancy, tenant isolation, key custody, adapter-bypass resistance, delegated-tool confinement, operational observability and external security review on the production-readiness roadmap.
+- Preserve hackathon/ecosystem integrations, existing adapters, contracts, deployment configurations, demos, evidence and CI. Isolate/deprecate only with an explicit compatibility plan; do not delete or rewrite them as part of the pilot.
+- The user explicitly chose an implementation path based on the existing repository, not a greenfield rebuild.
+
 ## Implemented
 
 - `core/usdc.py`: exact USDC normalization, integer base units, supported-network validation, EVM address validation, per-network token-contract allowlist and transaction-hash validation.
