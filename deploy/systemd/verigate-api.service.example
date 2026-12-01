@@ -1,3 +1,8 @@
+# Verigate Hosted API — systemd unit template
+# Port 8001: port 8000 is held by the agent-farm webhook (do not touch).
+# NOTE: if a previously-deployed instance still listens on 127.0.0.1:8001
+# (loopback-only), this unit cannot bind 0.0.0.0:8001 (EADDRINUSE). Stop the
+# old unit/process first: ss -tlnp | grep 8001, then systemctl restart verigate-api.
 [Unit]
 Description=Verigate Hosted API (authorization layer for agentic payments)
 After=network-online.target
@@ -8,7 +13,7 @@ Type=simple
 User=root
 WorkingDirectory=/root/verigate
 EnvironmentFile=/root/verigate/.env
-ExecStart=/root/verigate/.venv/bin/uvicorn api.main:app --host 0.0.0.0 --port 8000
+ExecStart=/root/verigate/.venv/bin/uvicorn api.main:app --host 0.0.0.0 --port 8001
 Restart=always
 RestartSec=5
 NoNewPrivileges=true
