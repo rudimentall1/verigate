@@ -10,12 +10,31 @@
 
 > Этот раздел обновляется при каждом значимом изменении: что сделано, что требуется, что заблокировано и каким путём обходим. Формат: дата — статус — суть. Новые записи сверху.
 
+### 2026-12-01 — CI на пилотной ветке зелёный
+**Сделано (проверено):**
+- CI-прогон 46633460423 на HEAD `pilot/hosted-usdc-authorizations` (`c7d6bbc`) завершился success (2026-12-01 11:09 UTC). HEAD ветки совпадает с зелёным прогоном — проверено сверкой через resolveRef.
+- Из 18 последних прогонов ветки: серия failures 09:05–09:26 UTC исправлена последующими коммитами; прогоны 10:56 и 11:08 UTC зелёные.
+- Актуализация требования P0 №1: критерии зелёного CI на head выполнены. Остаётся операционная часть: RPC Base Sepolia + funded test wallet + один явно одобренный низкоценный USDC-перевод с on-chain подтверждением и независимой проверкой подписанного execution receipt.
+
+**Дальше (следующий приоритет):**
+1. **P0 — Live-платёж:** операторский RPC + funded test wallet вне репозитория; один одобренный test-USDC на Base Sepolia; зафиксировать tx hash + верифицированный receipt в этом чекпоинте. Требует решения владельца (секреты/средства) — кодом не решается.
+2. **P0 — Хостинг:** публичный инстанс API (`/v1/check`, `/v1/public-key`, `/health`) за стабильным доменом.
+3. **P1 — Verigate Console MVP:** политики + live audit trail + браузерная offline-проверка Ed25519-receipt.
+4. **P1 — Agent SDK:** `verigate.protect(intent)` ≤5 строк, миграционный путь из `agent-guardrail` `@enforce()`.
+5. **P2 — Session-Channel adapter (MPP-паттерн).**
+6. **P2 — Landing + тарифы + self-service onboarding.**
+7. **P3 — Metered-биллинг (Stripe) поверх hosted API.**
+
+**Заблокировано / обходные пути:**
+- Live-платёж заблокирован отсутствием операторского кошелька/RPC — обходной путь: полный цикл на mock-broadcast с честной маркировкой test-execution; live-статус только после реального подтверждения.
+- Merge `pilot/hosted-usdc-authorizations` и `genesis/commercial-plan` в `main` — только после live-подтверждения.
+
 ### 2026-12-01 — Genesis init
 **Сделано (проверено):**
 - Полный аудит экосистемы: 72 репозитория аккаунта, структура `core/`, `hackathons/`, AGENTS.md, PROJECT_CONTEXT.md.
 - Проверка рынка по первичным данным (Fireblocks, Chainalysis, TRM Labs, McKinsey; данные на 01.11–01.12.2026).
 - Создана ветка `genesis/commercial-plan` от `main` (SHA 8dc6575). `main` не изменён.
-- Записан этот документ `GENESIS-PLAN.md`.
+- Записан `GENESIS-PLAN.md` (commit 4ad00d7).
 
 **Требуется сделать (в порядке приоритета):**
 1. **P0 — Live-платёж:** закрыть acceptance criteria из `PROJECT_CONTEXT.md` на ветке `pilot/hosted-usdc-authorizations`: зелёные CI-джобы (`test`, `contracts`, `container`, `anna-ui`), затем один явно одобренный низкоценный USDC-перевод на Base Sepolia с on-chain подтверждением и независимой проверкой подписанного execution receipt. **Без этого коммерческий продукт не существует.**
@@ -33,7 +52,7 @@
 **Консенсус решений (зафиксирован, не пересуживать без причины):**
 - Verigate — ядро и категория «Agent Authorization Layer». Не перестраивать, а упаковывать.
 - Никогда не форкать Verigate под отдельные мероприятия; хакатонное — только packs в `hackathons/`.
-- Ядро остаётся MIT; деньги — на hosted-сервисе (per-authorization fee). Свой токен — нет (до PMFenterprise).
+- Ядро остаётся MIT; деньги — на hosted-сервисе (per-authorization fee). Свой токен — нет (до enterprise-PMF).
 - Quantum resistance — roadmap-строка в `proof_profiles` (гибридные схемы), не питч-фича.
 
 ---
@@ -136,8 +155,9 @@ flowchart TD
 
 | День | Задача | Критерий готовности |
 |---|---|---|
-| 1 | Зелёный CI на `pilot/hosted-usdc-authorizations` (4 джобы) | Все джобы зелёные на head |
+| 1 | Зелёный CI на `pilot/hosted-usdc-authorizations` (4 джобы) | Все джобы зелёные на head ✅ 2026-12-01 |
 | 2 | Один одобренный низкоценный test-USDC на Base Sepolia + on-chain подтверждение + независимая проверка подписанного receipt | Tx hash + верифицированный receipt зафиксированы в checkpoint |
+| 3 | Hosted API за публичным доменом: `/v1/check`, `/v1/public-key`, `/health` | Внешний curl с таймзоны клиента работает |
 | 3 | Hosted API за публичным доменом: `/v1/check`, `/v1/public-key`, `/health` | Внешний curl с таймзоны клиента работает |
 | 4 | Tenant-изоляция + API-ключи + rate limits | Разные ключи не видят чужих политик |
 | 5 | Verigate Console MVP: список политик, live audit trail | Открытие в браузере, обновление в реальном времени |
