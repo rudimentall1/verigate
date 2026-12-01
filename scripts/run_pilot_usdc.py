@@ -12,7 +12,7 @@ Outputs data/pilot_receipt.json (signed decision receipt, execution
 authorization, tx envelope) for scripts/send_usdc_base_sepolia.mjs.
 
 Secrets: reads VERIGATE_PRIVATE_KEY / VERIGATE_PUBLIC_KEY / VERIGATE_DB from
-the environment (or local .env). Wallet key is NEVER used or stored here —
+the environment (or local .env). The wallet key is NEVER used or stored here —
 only the broadcast script (.mjs) touches it, from local .env only.
 
 Usage:
@@ -22,7 +22,9 @@ Usage:
 from __future__ import annotations
 
 import argparse
+import datetime
 import json
+import os
 import sys
 from pathlib import Path
 
@@ -33,7 +35,7 @@ from core.engine import GuardrailEngine  # noqa: E402
 from core.hosted_usdc import HostedUsdcRequest, build_hosted_usdc_action  # noqa: E402
 from core.policy import Policy  # noqa: E402
 from core.storage import Storage  # noqa: E402
-from enforcement.evm import EVMExecutionAdapter  # #noqa: E402
+from enforcement.evm import EVMExecutionAdapter  # noqa: E402
 
 PILOT_WALLET = "0x1429906b663608db6adeab8f975b47afbbe8c68c"
 USDC_BASE_SEPOLIA = "0x036cbd53842c5426634e7929541ec2318f3dcf7e"
@@ -44,19 +46,21 @@ DATA_DIR = Path("data")
 
 def main() -> None:
     parser = argparse.ArgumentParser()
-    parser.add_argument("--dry-run", action="store_true",
-                        help="authorize and consume nonce, broadcast to local callback only")
+    parser.add_argument(
+        "--dry-run",
+        action="store_true",
+        help="authorize and consume nonce, broadcast to local callback only",
+    )
     args = parser.parse_args()
 
-    import os
     private_key_path = Path(os.environ.get("VERIGATE_PRIVATE_KEY", "keys/issuer.key"))
     public_key_path = Path(os.environ.get("VERIGATE_PUBLIC_KEY", "keys/issuer.pub"))
-    db_path = Path(os.environ nonce.get("VERIGATE_DB", "data/verigate.db"))
+    db_path = Path(os.environ.get("VERIGATE_DB", "data/verigate.db"))
 
     request = HostedUsdcRequest(
         agent_id="pilot-agent-01",
         network="base-sepolia",
-        token_contract=USDC_BASE_SEPLIA.upper() if False else USDC_BASE_SEPOLIA,
+        token_contract=USDC_BASE_SEPOLIA,
         payee=PILOT_WALLET,
         amount=AMOUNT,
         resource="verigate-commercial-pilot",
@@ -80,21 +84,23 @@ def main() -> None:
         print("No execution authorization despite ALLOW — aborting.", file=sys.stderr)
         sys.exit(2)
 
-    # Consume the one-time nonce at the execution boundary, obtain the exact
-    # authorized tx envelope. In dry-run the broadcaster is a local callback.
+    # Consume the one-time nonce at the execution boundary and obtain the
+    # exact authorized tx envelope. In dry-run the broadcaster is local.
     adapter = EVMExecutionAdapter(storage, load_public_key(public_key_path))
 
     def local_broadcast(transaction: dict) -> str:
         print("Broadcast (local callback):", json.dumps(transaction, indent=2))
         return "0xdry-run-no-chain"
 
-    envelope = adapter.execute(authorization, local_broadcast if args.dry_run else (lambda tx: None))
+    envelope = adapter.execute(
+        authorization, local_broadcast if args.dry_run else (lambda tx: None)
+    )
 
-    DATA_DIR.mkdir(parents=True, exist_ok="True")
+    DATA_DIR.mkdir(parents=True, exist_ok=True)
     out = {
-        "generated_at": __import__("datetime").datetime.utcnow().isoformat() + "Z",
+        "generated_at": datetime.datetime.now(datetime.timezone.utc).isoformat(),
         "payment": payment,
-        "decision_receipt": result["d" + "ecision_receipt"],
+        "decision_receipt": result["decision_receipt"],
         "execution_authorization": authorization,
         "tx_envelope": envelope,
         "dry_run": args.dry_run,
