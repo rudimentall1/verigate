@@ -1,6 +1,6 @@
 # Verigate Commercial Product Foundation
 
-Status: foundation plan and operating boundary for the commercial product.
+Status: foundation plan and operating boundary for the commercial product. This is not a declaration of production readiness. The verified implementation baseline, workstream status and acceptance gates are maintained in [`commercial/IMPLEMENTATION-ROADMAP.md`](../commercial/IMPLEMENTATION-ROADMAP.md).
 
 ## Product
 
