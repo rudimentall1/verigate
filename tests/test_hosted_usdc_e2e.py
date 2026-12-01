@@ -110,7 +110,6 @@ class HostedUsdcEndToEndTest(unittest.TestCase):
 
     def test_wrong_payment_facts_are_rejected_before_authorization(self):
         cases = (
-            {"payee": "0x2222222222222222222222222222222222222222"},
             {"amount": "1.2500011"},
             {"token_contract": "0x1111111111111111111111111111111111111111"},
             {"network": "ethereum", "token_contract": BASE_USDC},
@@ -119,6 +118,24 @@ class HostedUsdcEndToEndTest(unittest.TestCase):
             with self.subTest(overrides=overrides):
                 with self.assertRaises(ValueError):
                     self._action(**overrides)
+
+    def test_recipient_is_bound_to_signed_action_and_calldata(self):
+        action = self._action(payee="0x2222222222222222222222222222222222222222")
+        tx = action.intent.metadata["evm_transaction"]
+        self.assertEqual(action.intent.target, "0x2222222222222222222222222222222222222222")
+        self.assertEqual(tx["data"][10:74], "2" * 40 .rjust(64, "0"))
+        artifacts = self._authorization(action)
+        authorization = artifacts["execution_authorization"]
+        payload = dict(authorization["payload"])
+        signed_action = dict(payload["action"])
+        signed_action["target"] = PAYEE
+        payload["action"] = signed_action
+        tampered = dict(authorization)
+        tampered["payload"] = payload
+        valid, _ = verify_execution_authorization(tampered, self.public)
+        self.assertFalse(valid)
+        with self.assertRaises(ValueError):
+            self.router.execute(tampered, lambda tx: self.fail("tampered recipient reached broadcaster"))
 
     def test_expired_authorization_is_rejected_without_broadcast(self):
         action = self._action()
