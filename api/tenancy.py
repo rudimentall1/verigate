@@ -12,6 +12,7 @@ authority across all tenants by design, not per-tenant.
 """
 from __future__ import annotations
 
+import json
 import os
 from contextvars import ContextVar
 from pathlib import Path
@@ -24,7 +25,8 @@ from cryptography.hazmat.primitives.asymmetric.ed25519 import (
 from fastapi import Request
 from starlette.middleware.base import BaseHTTPMiddleware
 
-from attest.key_provider import TenantKeyDirectoryProvider
+from attest.key_provider import IssuerKeyProvider, TenantKeyDirectoryProvider
+from attest.vault_transit import VaultTransitKeyProvider
 from attest.keys import load_private_key, load_public_key
 from core.storage import Storage
 
@@ -32,7 +34,7 @@ TENANT_HEADER = "x-verigate-tenant"
 DEFAULT_TENANT = "default"
 
 _current_tenant: ContextVar[str] = ContextVar("verigate_tenant", default=DEFAULT_TENANT)
-_provider_cache: tuple[str, TenantKeyDirectoryProvider] | None = None
+_provider_cache: tuple[tuple, IssuerKeyProvider] | None = None
 
 
 def validate_tenant_id(tenant_id: str) -> None:
@@ -88,11 +90,12 @@ class TenantMiddleware(BaseHTTPMiddleware):
 
 def issuer_private_key(
     private_key_path: str, tenant_id: str | None = None
-) -> Ed25519PrivateKey:
-    """Load the issuer private key for the given (or current-request) tenant.
+) -> Any:
+    """Load the issuer signing handle for the given (or current-request) tenant.
 
-    Falls back to the original single-tenant file load when multi-tenant
-    mode is not configured, so every existing deployment is unaffected.
+    The handle may perform signing remotely; private key bytes never need to
+    enter the Verigate process. With no provider configured, the legacy local
+    key-file behavior is unchanged.
     """
     provider = _provider()
     if provider is None:
