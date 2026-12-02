@@ -1,6 +1,6 @@
 # Hosted API Deployment — VPS Gensyn2 (Ubuntu 22.04)
 
-> Day 3 of the commercial MVP roadmap (GENESIS-PLAN.md §7).
+> Day 3+4 of the commercial MVP roadmap (GENESIS-PLAN.md §7).
 > Target: a public Verigate API instance — `/health`, `/v1/check`, `/v1/public-key` — running under systemd on the operator VPS, with a stable domain to be attached later (nginx/caddy one-liner).
 
 ## 1. Prerequisites (already in place)
@@ -10,6 +10,12 @@
 - Uvicorn + FastAPI already in `requirements.txt`
 
 ## 2. Systemd unit — `deploy/systemd/verigate-api.service`
+
+The API runs on **port 8001** (port 8000 is held by the operator's own
+agent-farm webhook bot and must not be touched — PR #95). The unit starts
+`scripts/run_hosted_api.py`, which wraps `api.main:app` with the
+per-tenant RateLimitMiddleware (fail-closed; off unless
+`VERIGATE_RATE_LIMITS` is set).
 
 ```ini
 [Unit]
@@ -22,7 +28,7 @@ Type=simple
 User=root
 WorkingDirectory=/root/verigate
 EnvironmentFile=/root/verigate/.env
-ExecStart=/root/verigate/.venv/bin/uvicorn api.main:app --host 0.0.0.0 --port 8000
+ExecStart=/root/verigate/.venv/bin/python scripts/run_hosted_api.py
 Restart=always
 RestartSec=5
 # Hardening
@@ -48,8 +54,8 @@ systemctl enable --now verigate-api
 systemctl status verigate-api
 
 # smoke test
-curl -s http://127.0.0.1:8000/health
-curl -s http://127.0.0.1:8000/v1/public-key
+curl -s http://127.0.0.1:8001/health
+curl -s http://127.0.0.1:8001/v1/public-key
 ```
 
 ## 4. API-key bootstrap (first boot)
@@ -73,16 +79,45 @@ VERIGATE_REQUIRE_SIGNED_INTENT=1
 VERIGATE_REQUIRE_ENCRYPTED_KEY=1
 ```
 
-> For the first public smoke test with external curl we will temporarily allow anonymous `/health` and `/v1/public-key` (read-only endpoints) while keeping `/v1/check` behind the API key. Domain and TLS attach later via one nginx/caddy line; API responds on port 8000 by IP meanwhile.
+> Note on route access: only `/health`, `/v1/public-key`,
+> `/v1/governance/public-key`, `POST /v1/verify` and
+> `POST /v1/evidence/manifest/verify` are public (unauthenticated, see
+> `api/auth.py` PUBLIC_ROUTES). `/v1/check` is **not** anonymous and stays
+> behind the API key — deny-by-default. This matches the code; the earlier
+> note about a temporarily anonymous `/v1/check` was inaccurate and is
+> removed. Domain and TLS attach later via one nginx/caddy line; the API
+> responds on port 8001 by IP meanwhile.
 
-## 5. Firewall
+## 5. Rate limits (Day 4)
+
+Per-tenant token buckets in `.env` (fail-closed: a malformed value denies
+all non-public requests; the launcher refuses to start on an invalid
+value):
+
+```
+VERIGATE_RATE_LIMITS={"default": {"burst": 60, "refill_per_minute": 60}}
+```
+
+Public routes are never rate-limited (auditor availability). A tenant with
+no explicit entry is denied when limits are enabled — configure each
+tenant deliberately.
+
+Smoke test:
 
 ```bash
-ufw allow 8000/tcp
+# default tenant, burst 2 for the test
+VERIGATE_RATE_LIMITS='{"default": {"burst": 2, "refill_per_minute": 2}}'
+# three rapid requests: 200, 200, 429 with Retry-After
+```
+
+## 6. Firewall
+
+```bash
+ufw allow 8001/tcp
 ufw enable
 ```
 
-## 6. Domain attach (later, one line)
+## 7. Domain attach (later, one line)
 
 nginx (example):
 
@@ -90,7 +125,7 @@ nginx (example):
 server {
   server_name api.verigate.io;   # replace with the actual domain
   location / {
-    proxy_pass http://127.0.0.1:8000;
+    proxy_pass http://127.0.0.1:8001;
     proxy_set_header Host $host;
     proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
   }
@@ -99,10 +134,11 @@ server {
 
 Then: `certbot --nginx -d api.verigate.io`
 
-## 7. Acceptance (Day 3 done when)
+## 8. Acceptance (Day 3+4 done when)
 
-- [ ] `curl http://<server-ip>:8000/health` returns ok from an external network
+- [ ] `curl http://<server-ip>:8001/health` returns ok from an external network
 - [ ] `/v1/public-key` returns the issuer public key
 - [ ] `/v1/check` responds 401 without a key, and 200 with the admin key
+- [ ] With `VERIGATE_RATE_LIMITS` set, a burst beyond the limit gets 429 + Retry-After; `/health` stays unlimited
 - [ ] systemd unit restarts the service on crash (kill-test)
 - [ ] Domain + TLS attached (when the domain is chosen)
