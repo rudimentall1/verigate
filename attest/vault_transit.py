@@ -8,6 +8,7 @@ and verification key cannot silently drift during a process lifetime.
 from __future__ import annotations
 
 import base64
+import binascii
 import json
 import math
 import re
@@ -208,10 +209,25 @@ class VaultTransitKeyProvider:
         public_pem = version_data.get("public_key") if isinstance(version_data, dict) else None
         if not isinstance(public_pem, str):
             raise KeyProviderError("Vault Transit key version has no public key")
+        public_key = None
         try:
-            public_key = serialization.load_pem_public_key(public_pem.encode("ascii"))
-        except (ValueError, TypeError, UnicodeEncodeError):
-            raise KeyProviderError("Vault Transit returned an invalid public key") from None
+            raw_public_key = base64.b64decode(public_pem, validate=True)
+        except (ValueError, binascii.Error):
+            raw_public_key = b""
+        if len(raw_public_key) == 32:
+            try:
+                public_key = Ed25519PublicKey.from_public_bytes(raw_public_key)
+            except ValueError:
+                public_key = None
+        if public_key is None:
+            try:
+                parsed_public_key = serialization.load_pem_public_key(
+                    public_pem.encode("ascii")
+                )
+            except (ValueError, TypeError, UnicodeEncodeError):
+                raise KeyProviderError("Vault Transit returned an invalid public key") from None
+            if isinstance(parsed_public_key, Ed25519PublicKey):
+                public_key = parsed_public_key
         if not isinstance(public_key, Ed25519PublicKey):
             raise KeyProviderError("Vault Transit public key is not Ed25519")
         signer = VaultTransitSigningKey(self._client, key_name, version, public_key)
