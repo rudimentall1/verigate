@@ -434,7 +434,7 @@ Payment and x402 remain backward-compatible adapters while this general authorit
 
 ### Browser ProofPackage verification milestone — 2026-12-02
 
-Genesis 2.0 now has a browser-side reference verifier for the complete `verigate-proof-package-v1` authority-lifecycle package. It uses WebCrypto Ed25519 and fails closed: partial verification is never reported as valid. The browser test is local-only; the package, issuer public key and optional governance-policy pins remain in the page.
+Genesis 2.0 now has browser-side verifier source for the complete `verigate-proof-package-v1` authority-lifecycle package. A locally generated standalone reference page uses WebCrypto Ed25519 and fails closed: partial verification is never reported as valid. The page itself and its build script still need to be committed for clean-checkout reproducibility; the browser test was local-only, with package, issuer public key and optional governance-policy pins remaining in the page.
 
 The checked-in reference package was verified in the browser with **VALID** and **17/17 checks passing**, including issuer signature, graph integrity, governance quorum, historical attestor authority, authorization, execution, outcome attestation, learning and post-learning authority.
 
