@@ -84,6 +84,10 @@ class LocalFileKeyProvider:
     def get_private_key(self, tenant_id: str) -> Ed25519PrivateKey:
         return load_private_key(self.private_key_path)
 
+    def get_public_key(self, tenant_id: str) -> Ed25519PublicKey:
+        public_path = Path(self.private_key_path).with_suffix(".pub")
+        return load_public_key(public_path)
+
 
 @dataclass
 class TenantKeyDirectoryProvider:
