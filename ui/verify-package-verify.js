@@ -12,7 +12,7 @@ async function verifyProofPackage(data,tk,tp){
   const c={};
   const bad=r=>({valid:false,protocol:PROTOCOL,reason:r,checks:c});
   let d;
-  try{d=JSON.parse(data)}
+  try{d=parseCanonicalJSON(data).value}
   catch{return bad("package is not valid JSON")}
   if(!d||typeof d!=="object")return bad("package must be an object");
   const pkg=d.package,ph=d.package_sha256;
