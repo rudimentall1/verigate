@@ -46,7 +46,7 @@
 - В `main` есть hosted API/auth, tenant-scoped SQLite storage, локальный tenant key provider, Vault Transit issuer KMS adapter, token-bucket rate limiter, SDK, browser receipt verifier, session-channel adapter, ProofPackage v1 + authenticated download endpoint + standalone verifier и Authority Proof Protocol v1.
 - Ограничения: tenant storage пока SQLite file-per-tenant; rate limiter in-process и выключен без конфигурации; `ui/console.html` — payment-check console, не полноценная SaaS admin console; Stripe usage reporter — интерфейс/адаптерный контракт без подтверждённого production Stripe lifecycle.
 - Session-channel adapter ограничивает и фиксирует stream, но сам не перемещает средства: on-chain settlement передан callback вызывающей системе.
-- `core/proof_package.py`, standalone `verigate-verify` и `docs/verigate-authority-proof-v1.md` уже существуют. Следующий шаг — связать экспорт в клиентский workflow и усилить conformance vectors, а не создавать формат с нуля.
+- `core/proof_package.py`, standalone `verigate-verify` и `docs/verigate-authority-proof-v1.md` уже существовали. На момент этой записи hosted export route ещё предстояло связать; этот пункт закрыт PR #115 и зафиксирован в более новом checkpoint выше.
 
 **Vault Transit issuer KMS merged в main:**
 - PR #113 merged в commit `d7dba62e93e46daaa8993917dc5f0eb9a8032b11`.
