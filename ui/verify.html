@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Verigate — Receipt Verification (offline)</title>
+<style>
+  :root { color-scheme: light dark; }
+  body { font-family: system-ui, sans-serif; max-width: 760px; margin: 2rem auto; padding: 0 1rem; line-height: 1.5; }
+  h1 { font-size: 1.4rem; }
+  textarea { width: 100%; min-height: 9rem; font-family: ui-monospace, monospace; font-size: 0.85rem; padding: .5rem; box-sizing: border-box; }
+  label { display: block; margin: 1rem 0 .25rem; font-weight: 600; }
+  button { margin-top: 1rem; padding: .55rem 1.2rem; font-size: 1rem; cursor: pointer; }
+  #result { margin-top: 1.5rem; padding: .8rem 1rem; border-radius: .4rem; white-space: pre-wrap; font-family: ui-monospace, monospace; font-size: .85rem; }
+  .ok { background: #d8f3dc; color: #12492f; }
+  .fail { background: #ffe3e3; color: #7a1f1f; }
+  .hint { color: #666; font-size: .85rem; }
+</style>
+</head>
+<body>
+<h1>Verigate — Receipt Verification</h1>
+<p class="hint">Runs entirely in your browser. The receipt and the issuer public key never leave this page: no server, no network, no Verigate involvement. Paste a signed attestation/receipt (<code>{payload, signature, algorithm}</code>) and the pinned issuer public key (base64).</p>
+
+<label for="receipt">Signed receipt (JSON)</label>
+<textarea id="receipt" placeholder='{"payload": {...}, "signature": "base64...", "algorithm": "Ed25519"}'></textarea>
+
+<label for="pubkey">Issuer public key (base64)</label>
+<textarea id="pubkey" rows="2" placeholder="base64 Ed25519 public key"></textarea>
+
+<button id="verify">Verify signature</button>
+<div id="result" hidden></div>
+
+<script>
+"use strict";
+
+// Deterministic canonical JSON — byte-identical to Python
+// json.dumps(payload, sort_keys=True, separators=(",", ":")) in attest/sign.py.
+function canonical(value) {
+  if (value === null || typeof value === "number" || typeof value === "boolean") {
+    return JSON.stringify(value);
+  }
+  if (typeof value === "string") {
+    return JSON.stringify(value);
+  }
+  if (Array.isArray(value)) {
+    return "[" + value.map(canonical).join(",") + "]";
+  }
+  if (typeof value === "object") {
+    const keys = Object.keys(value).sort();
+    return "{" + keys.map(k => canonical(k) + ":" + canonical(value[k])).join(",") + "}";
+  }
+  throw new Error("unsupported type in payload");
+}
+
+function b64ToBytes(b64) {
+  const normalized = b64.replace(/\s+/g, "");
+  const bin = atob(normalized);
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  return bytes;
+}
+
+async function verify() {
+  const result = document.getElementById("result");
+  result.hidden = false;
+  result.className = "";
+  const fail = (reason) => { result.className = "fail"; result.textContent = "INVALID — " + reason; };
+
+  let receipt;
+  try { receipt = JSON.parse(document.getElementById("receipt").value); }
+  catch { return fail("receipt is not valid JSON"); }
+  if (receipt === null || typeof receipt !== "object" || Array.isArray(receipt)) return fail("receipt must be a JSON object");
+  if (typeof receipt.payload !== "object" || receipt.payload === null) return fail("receipt.payload missing");
+  if (typeof receipt.signature !== "string") return fail("receipt.signature missing");
+  if (receipt.algorithm !== "Ed25519") return fail("unsupported algorithm: " + String(receipt.algorithm));
+
+  let keyBytes;
+  try { keyBytes = b64ToBytes(document.getElementById("pubkey").value.trim()); }
+  catch { return fail("public key is not valid base64"); }
+  if (keyBytes.length !== 32) return fail("Ed25519 public key must be 32 bytes, got " + keyBytes.length);
+
+  let message;
+  try { message = new TextEncoder().encode(canonical(receipt.payload)); }
+  catch (e) { return fail("payload contains unsupported types: " + e.message); }
+
+  let sigBytes;
+  try { sigBytes = b64ToBytes(receipt.signature); }
+  catch { return fail("signature is not valid base64"); }
+  if (sigBytes.length !== 64) return fail("Ed25519 signature must be 64 bytes, got " + sigBytes.length);
+
+  try {
+    const key = await crypto.subtle.importKey("raw", keyBytes, { name: "Ed25519" }, false, ["verify"]);
+    const ok = await crypto.subtle.verify({ name: "Ed25519" }, key, sigBytes, message);
+    if (ok) {
+      result.className = "ok";
+      result.textContent = "VALID — signature verified against the pinned issuer public key.\n\nVerified payload:\n" + JSON.stringify(receipt.payload, null, 2);
+    } else {
+      result.className = "fail";
+      result.textContent = "INVALID — signature does not match the payload. The receipt was altered or was signed by a different key.";
+    }
+  } catch (e) {
+    fail("WebCrypto Ed25519 unavailable or verification failed: " + e.message);
+  }
+}
+
+document.getElementById("verify").addEventListener("click", verify);
+</script>
+</body>
+</html>
