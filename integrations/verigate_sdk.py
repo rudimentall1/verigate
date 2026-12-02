@@ -3,16 +3,16 @@
 High-level wrapper over integrations.agent_sdk +
 integrations.http_client. Existing low-level surfaces are unchanged; this
 module only removes boilerplate. Fail-closed like the underlying client:
-transport/API errors raise, and the guard function never executes the
-action unless a one-time authorization was issued and consumed.
+transport/API errors return False (no authorization, no execution), and
+the guard never executes the action unless a one-time authorization was
+issued and consumed.
 
-    from verigate import guard
+    from integrations.verigate_sdk import guard
 
     g = guard(agent_id="paybot", capability_id="cap-usdc",
               base_url="https://api.verigate.io", api_key=os.environ["VG_KEY"])
-    ok = g("usdc.transfer", "usdc:base", "pay invoice #42",
-           constraints={"max_amount_usdc": "5"})
-    if ok:
+    if g("usdc.transfer", "usdc:base", "pay invoice #42",
+         constraints={"max_amount_usdc": "5"}):
         transfer(...)  # one-time authorization was consumed
 """
 from __future__ import annotations
@@ -56,6 +56,7 @@ class VerigateGuard:
             tenant_id=tenant_id or os.environ.get("VERIGATE_TENANT_ID"),
             timeout=timeout,
         )
+        self.last_result: dict[str, Any] | None = None
 
     def __call__(
         self,
@@ -66,7 +67,11 @@ class VerigateGuard:
         constraints: dict[str, Any] | None = None,
         context: dict[str, Any] | None = None,
     ) -> bool:
-        """Return True only if ALLOWed, consumed, and executable now."""
+        """Return True only if ALLOWed, consumed, and executable now.
+
+        False means: not authorized, not consumable, or transport/API
+        failure — the protected action must not run in all three cases.
+        """
         intent = ActionIntent(
             agent_id=self._agent_id,
             action_type=action_type,
@@ -90,13 +95,10 @@ class VerigateGuard:
             result = self._client.authorize_and_consume(signed_request)
         except VerigateError:
             return False  # fail closed: no authorization, no execution
+        self.last_result = result  # receipt evidence for audit
         if not result["authorized"]:
             return False
-        consumption = result["consumption"]
-        if consumption.get("execute") is not True:
-            return False
-        self.last_result = result  # receipt evidence for audit
-        return True
+        return result["consumption"].get("execute") is True
 
 
 def guard(
@@ -112,7 +114,3 @@ def guard(
         base_url=base_url or os.environ["VERIGATE_BASE_URL"],
         **kwargs,
     )
-
-
-def _unused(*_args: Any) -> None:  # pragma: no cover
-    return None
