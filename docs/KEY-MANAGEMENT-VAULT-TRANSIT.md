@@ -6,7 +6,7 @@ Status: implemented adapter, not yet validated against a live Vault deployment.
 
 The local Ed25519 file provider remains the default for development and self-hosted use. A hosted deployment can instead delegate issuer signing to Vault Transit. Verigate receives the public key and signature; private key material is not loaded into the Verigate process.
 
-The adapter uses the existing Ed25519 signature format. It sends the canonical message bytes to Transit as base64 input and verifies the returned signature locally against the public key for the same pinned key version. Payloads are not pre-hashed or converted to Ed25519ph.
+The adapter uses the existing Ed25519 signature format. It sends the canonical message bytes to Transit as base64 input and verifies the returned signature locally against the public key for the same pinned key version. Vault Transit returns Ed25519 public keys as base64-encoded raw 32-byte values; the adapter decodes that format (and retains PEM parsing for compatible Vault responses). Payloads are not pre-hashed or converted to Ed25519ph.
 
 This choice avoids an important compatibility trap in some remote KMS APIs: signing a pre-hash can produce a different signature scheme from the standard Ed25519 signatures used by Verigate's existing receipts and offline verifiers.
 
