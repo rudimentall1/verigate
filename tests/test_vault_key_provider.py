@@ -42,9 +42,11 @@ class VaultTransitKeyProviderTest(unittest.TestCase):
             self.calls.append((method, parsed.path, timeout, request.data))
             if method == "GET" and parsed.path.endswith("/keys/issuer-a"):
                 key = self.keys["issuer-a"]
-                public = key.public_key().public_bytes(
-                    serialization.Encoding.PEM,
-                    serialization.PublicFormat.SubjectPublicKeyInfo,
+                public = base64.b64encode(
+                    key.public_key().public_bytes(
+                        serialization.Encoding.Raw,
+                        serialization.PublicFormat.Raw,
+                    )
                 ).decode("ascii")
                 return _Response({
                     "data": {
