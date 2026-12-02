@@ -7,7 +7,7 @@ from urllib.parse import urlparse
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
-from attest.key_provider import KeyProviderError, VaultTransitKeyProvider
+from attest.vault_transit import KeyProviderError, VaultTransitKeyProvider
 
 
 class _Response:
@@ -81,7 +81,7 @@ class VaultTransitKeyProviderTest(unittest.TestCase):
             raise AssertionError(f"unexpected Vault request: {method} {parsed.path}")
 
         self.urlopen = fake_urlopen
-        self.patch = patch("attest.key_provider.urlopen", side_effect=fake_urlopen)
+        self.patch = patch("attest.vault_transit.urlopen", side_effect=fake_urlopen)
         self.patch.start()
         self.addCleanup(self.patch.stop)
 
