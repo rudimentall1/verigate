@@ -34,7 +34,7 @@
 
 **Следующий коммерческий блок — Vault Transit KMS:**
 - В работе ветка `feature/vault-transit-issuer-keys`: удалённая Ed25519-подпись через Vault Transit, tenant→key mapping, pinning версии ключа, startup validation, fail-closed без fallback на локальный файл, тесты и runbook.
-- Это software KMS integration. Физический HSM не считается поддержанным или проверенным автоматически; это зависит от HSM/managed-key конфигурации Vault и отдельной проверки.
+- Это software KMS integration только для issuer signing key. Governance key пока остаётся на локальном key path. Физический HSM не считается поддержанным или проверенным автоматически; это зависит от HSM/managed-key конфигурации Vault и отдельной проверки.
 - На момент записи ветка не merged; live Vault/HSM instance и production credentials не предоставлены. Merge только после зелёных всех обязательных jobs на точном HEAD.
 
 **Решение по готовности:**
