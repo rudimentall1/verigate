@@ -10,6 +10,22 @@
 
 > Этот раздел обновляется при каждом значимом изменении. Новые записи сверху.
 
+### 2026-12-02 — Browser ProofPackage verification passed on feature branch
+
+**Проверка эталонного ProofPackage в браузере: PASS:**
+- Локальная browser reference page вернула `VALID — all authority-proof-v1 checks passed`; все **17/17** проверок PASS, включая issuer signature, graph integrity, governance quorum, historical attestor authority, authorization, execution, outcome attestation, learning и post-learning authority.
+- Root digest: `acf48b1bf734d0d71930bd53e6d319dd347ccd335d2b089f0c1b64fe82dd988d`.
+- Package SHA-256: `093ffac6800185a8c05597de3bb3009173f8161b6179d300eef294834f0145cd`.
+- Assertion-set SHA-256: `db44c24b4e52d08a071df5f0dfe86232302430a3f6e4581d93f8842841ed1161`.
+- Исправлен Base64 decoder в `ui/verify-package-crypto.js`: корректная обработка padded/unpadded Base64, whitespace и malformed padding/length. Добавлены regression tests; пользовательский Node run: **8/8 PASS**.
+- **Trust caveat:** `governance_policy_pinned = NOT PINNED`. Quorum и встроенная governance policy прошли криптографическую проверку, но независимый trusted governance digest не был передан. Не считать roster независимо закреплённым.
+- Исходники и тесты записаны в `feature/browser-proof-package-verify`. Это ещё не merge в `main`.
+
+**Оставшиеся merge gates:**
+- Сгенерированная standalone HTML page и её build script пока остаются локальными артефактами и должны быть добавлены в репозиторий для воспроизводимой сборки.
+- Browser negative tests (tampered package, substituted issuer key, altered signature, wrong governance digest) ещё не выполнены.
+- CI для итогового branch head ещё не подтверждён. До закрытия этих пунктов ветку не вливать.
+
 ### 2026-12-02 — Vault Transit live integration and rotation verified in CI
 
 **Результат PR #117:**
@@ -38,7 +54,7 @@
 **Статус Genesis:**
 - Evidence Export API gate закрыт; ProofPackage v1 и standalone verifier теперь связаны с hosted API.
 - Authority Proof Protocol v1 уже существует. Следующий protocol этап — независимые conformance vectors и межъязыковая проверка SDK/verifier, а не новый формат с нуля.
-- `ui/verify.html` пока проверяет подписанный receipt; полная проверка ProofPackage выполняется standalone `verigate-verify`. Браузерная проверка полного пакета остаётся отдельной задачей для CFO-facing demo.
+- `ui/verify.html` проверяет подписанный receipt; полная проверка ProofPackage выполняется standalone `verigate-verify`. Полная browser ProofPackage reference page локально прошла 17/17 проверок на feature branch; генератор/HTML ещё требуется зафиксировать, а negative tests и CI остаются merge gates.
 
 ### 2026-12-02 — Main восстановлен; аудит MVP; следующий этап — KMS и платные пилоты
 
@@ -225,7 +241,7 @@ flowchart TD
 | 3 | Hosted API за публичным доменом | 🟡 API code/port 8001 merged via PR #95; public DNS/TLS/deployment/health on server not independently verified |
 | 4 | Tenant-изоляция + API-ключи + rate limits | 🟡 Basic: tenant API keys + per-tenant SQLite + in-process token bucket; no PostgreSQL/Redis/distributed limits yet |
 | 5 | Verigate Console MVP | 🟡 Basic payment-check UI only; no full organization/user/policy/key admin console |
-| 6 | Offline verification | 🟡 `ui/verify.html` verifies signed receipts; full ProofPackage is verified by standalone CLI; hosted ProofPackage download is now in main; browser full-package verification remains pending |
+| 6 | Offline verification | 🟡 Signed-receipt UI + standalone CLI are in main; full ProofPackage browser reference run passed 17/17 on `feature/browser-proof-package-verify`; generated page/build script, negative tests and branch CI remain before merge |
 | 7 | Agent SDK ≤5 строк | ✅ SDK in main; PR #112 fixed fixture; six SDK tests pass in 763-test main suite and post-merge CI is green |
 | 8 | Session-Channel adapter (MPP) | 🟡 Implemented with bounded streaming/tests; on-chain settlement remains caller callback, not a Verigate funds transfer |
 | 9 | Landing + тарифы | 🟡 Static landing/pricing exists; SDK snippet now matches the real callable SDK; no validated sales/contact workflow yet |
@@ -233,7 +249,7 @@ flowchart TD
 
 **Merge-дисциплина:** стек PR #69–83 (wallet-governance) заморожен до закрытия Дней 3–10; PR #88 (break import cycle) — кандидат в следующую merge-очередь после hosted-MVP. Дополнительно действует обязательный merge gate из checkpoint выше: ни один PR не вливается с красным или pending `test` job; после каждого merge-каскада проверяется актуальный `main` tip.
 
-Следующий этап: (1) production Vault deployment, least-privilege ACL, backup/recovery drill и отдельный governance-key KMS path; (2) protocol conformance vectors и cross-language verifier/SDK tests для существующего Authority Proof v1; (3) browser ProofPackage verification для CFO demo; (4) 2–3 paid design-partner pilots по x402/agent-wallet pipeline. Физический HSM, PostgreSQL/Redis, SSO и Stripe остаются отдельными enterprise/SaaS gates.
+Следующий этап: (1) production Vault deployment, least-privilege ACL, backup/recovery drill и отдельный governance-key KMS path; (2) protocol conformance vectors и cross-language verifier/SDK tests для существующего Authority Proof v1; (3) завершить browser ProofPackage verifier: зафиксировать standalone HTML/build script, выполнить negative tests и получить green CI; (4) 2–3 paid design-partner pilots по x402/agent-wallet pipeline. Физический HSM, PostgreSQL/Redis, SSO и Stripe остаются отдельными enterprise/SaaS gates.
 
 ## 8. Риски и обходные пути
 
