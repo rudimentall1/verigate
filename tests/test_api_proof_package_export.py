@@ -121,7 +121,9 @@ class ApiProofPackageExportTest(unittest.TestCase):
                 raise LookupError("authorization evidence not found")
 
         headers = {"Authorization": "Bearer proof-export-test-key"}
-        with patch("api.main.EvidenceGraph", _MissingEvidenceGraph):
+        with patch("api.main.EvidenceGraph", _MissingEvidenceGraph), patch(
+            "api.main.issuer_public_key", return_value=object()
+        ), patch("api.main.load_public_key", return_value=object()):
             response = self.client.get(
                 "/v1/evidence/proof-package/missing",
                 headers=headers,
