@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import base64
 import json
+import math
 import re
 from dataclasses import dataclass
 from urllib.error import HTTPError, URLError
@@ -65,12 +66,16 @@ class VaultTransitClient:
             raise ValueError("Vault tokens may only be sent over HTTPS, except to loopback")
         if not isinstance(token, str) or not token.strip():
             raise ValueError("Vault token is required")
-        if timeout <= 0:
-            raise ValueError("Vault timeout must be positive")
+        try:
+            timeout_value = float(timeout)
+        except (TypeError, ValueError):
+            raise ValueError("Vault timeout must be a positive finite number") from None
+        if isinstance(timeout, bool) or not math.isfinite(timeout_value) or timeout_value <= 0:
+            raise ValueError("Vault timeout must be a positive finite number")
         self._base_url = address.rstrip("/")
         self._token = token.strip()
         self._mount_path = _validate_mount_path(mount_path)
-        self._timeout = float(timeout)
+        self._timeout = timeout_value
 
     def request(self, method: str, path: str, payload: dict | None = None) -> dict:
         url = f"{self._base_url}/v1/{self._mount_path}/{path.lstrip('/')}"
