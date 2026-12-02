@@ -22,7 +22,7 @@ class _Stripe:
 
     def record_usage(self, *, idempotency_key, quantity, timestamp):
         self.calls.append(idempotency_key)
-        if idempotency_key in selffail_on_marker:
+        if idempotency_key in self.fail_on:
             raise ConnectionError("stripe down")
         return {"ok": True}
 
