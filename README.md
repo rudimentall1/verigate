@@ -200,6 +200,8 @@ Verigate can export a **self-contained authority proof** that a third party can 
 
 A checked-in reference artifact lives in [`examples/authority-proof/`](examples/authority-proof/): it contains the proof package and the issuer's public key. The private key is never distributed.
 
+Hosted tenants can download the same self-contained format through the authenticated `GET /v1/evidence/proof-package/{authorization_id}` endpoint. The API returns canonical ProofPackage bytes; the recipient still needs the issuer public key from a separately trusted channel. See [ProofPackage API export](docs/PROOF-PACKAGE-EXPORT.md) and [Vault Transit key management](docs/KEY-MANAGEMENT-VAULT-TRANSIT.md).
+
 Verify the artifact locally:
 
 ```bash
