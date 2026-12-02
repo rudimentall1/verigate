@@ -67,7 +67,12 @@ from core.engine import GuardrailEngine
 from core.evidence import EvidenceGraph
 from core.evidence_service import EvidenceGraphService
 from core.evidence_manifest import build_manifest, verify_manifest
-from core.proof_package import PACKAGE_MEDIA_TYPE, build_proof_package, serialize_proof_package
+from core.proof_package import (
+    PACKAGE_MEDIA_TYPE,
+    build_proof_package,
+    serialize_proof_package,
+    verify_proof_package,
+)
 from core.outcome import OutcomeAttestationService
 from core.governance import (
     AuthorityGovernanceService,
@@ -1384,6 +1389,12 @@ def evidence_proof_package(authorization_id: str) -> Response:
     manifest = evidence_manifest(authorization_id)
     try:
         package = build_proof_package(manifest)
+        validation = verify_proof_package(
+            package,
+            trusted_public_key_b64=manifest.get("issuer_public_key_b64"),
+        )
+        if not validation.get("valid"):
+            raise ValueError("generated ProofPackage failed independent self-verification")
         content = serialize_proof_package(package)
     except (TypeError, ValueError) as exc:
         raise HTTPException(
