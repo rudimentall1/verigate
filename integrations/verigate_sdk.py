@@ -3,9 +3,9 @@
 High-level wrapper over integrations.agent_sdk +
 integrations.http_client. Existing low-level surfaces are unchanged; this
 module only removes boilerplate. Fail-closed like the underlying client:
-transport/API errors return False (no authorization, no execution), and
-the guard never executes the action unless a one-time authorization was
-issued and consumed.
+transport/API errors and denials return False (no authorization, no
+execution), and the guard never executes the action unless a one-time
+authorization was issued AND consumed.
 
     from integrations.verigate_sdk import guard
 
@@ -69,8 +69,9 @@ class VerigateGuard:
     ) -> bool:
         """Return True only if ALLOWed, consumed, and executable now.
 
-        False means: not authorized, not consumable, or transport/API
-        failure — the protected action must not run in all three cases.
+        False means: not authorized, not consumable, malformed response,
+        or transport/API failure — the protected action must not run in
+        every one of those cases.
         """
         intent = ActionIntent(
             agent_id=self._agent_id,
@@ -94,11 +95,14 @@ class VerigateGuard:
         try:
             result = self._client.authorize_and_consume(signed_request)
         except VerigateError:
+            self.last_result = None
             return False  # fail closed: no authorization, no execution
-        self.last_result = result  # receipt evidence for audit
-        if not result["authorized"]:
+        if not isinstance(result, dict) or result.get("authorized") is not True:
+            self.last_result = result if isinstance(result, dict) else None
             return False
-        return result["consumption"].get("execute") is True
+        consumption = result.get("consumption")
+        self.last_result = result  # receipt evidence for audit
+        return isinstance(consumption, dict) and consumption.get("execute") is True
 
 
 def guard(
@@ -111,6 +115,6 @@ def guard(
     return VerigateGuard(
         agent_id=agent_id,
         capability_id=capability_id,
-        base_url=base_url or os.environ["VERIGATE_BASE_URL"],
+        base_url=base_url or os.environ.get("VERIGATE_BASE_URL"),
         **kwargs,
     )
