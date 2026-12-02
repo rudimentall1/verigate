@@ -84,7 +84,19 @@ function parseCanonicalJSON(source){
 const bo=x=>new TextEncoder().encode(canon(x));
 async function h(b){const d=await crypto.subtle.digest("SHA-256",b);return [...new Uint8Array(d)].map(x=>x.toString(16).padStart(2,"0")).join("")}
 const sha=async x=>h(bo(x));
-function b64(s){s=String(s).replace(/\s+/g,"");if(!/^[A-Za-z0-9+/]*={0,2}$/.test(s))throw new Error("invalid base64");if((s.replace(/=+$/,"").length*6)%8!==0)throw new Error("invalid base64 length");const b=atob(s),u=new Uint8Array(b.length);for(let i=0;i<b.length;i++)u[i]=b.charCodeAt(i);return u}
+function b64(s){
+  s=String(s).replace(/\s+/g,"");
+  if(!/^[A-Za-z0-9+/]*={0,2}$/.test(s))throw new Error("invalid base64");
+  const padding=(s.match(/=+$/)||[""])[0].length;
+  const length=s.length-padding;
+  const remainder=length%4;
+  if(remainder===1)throw new Error("invalid base64 length");
+  if(padding && (s.length%4!==0 || padding!==(4-remainder)%4))
+    throw new Error("invalid base64 padding");
+  const b=atob(s),u=new Uint8Array(b.length);
+  for(let i=0;i<b.length;i++)u[i]=b.charCodeAt(i);
+  return u;
+}
 const hex64=v=>typeof v==="string"&&/^[0-9a-fA-F]{64}$/.test(v);
 const isNum=v=>typeof v==="number"&&isFinite(v)&&!Number.isNaN(v);
 function ft(v){if(typeof v==="boolean"||typeof v==="object"||v===null)return null;const t=Number(v);return isNum(t)?t:null}
