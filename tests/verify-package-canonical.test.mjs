@@ -4,8 +4,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 
 const source = await readFile(new URL("../ui/verify-package-crypto.js", import.meta.url), "utf8");
-const context = vm.createContext({ TextEncoder });
-vm.runInContext(source + "\nglobalThis.parseCanonicalJSON = parseCanonicalJSON; globalThis.canon = canon;", context);
+const context = vm.createContext({ TextEncoder, atob });
+vm.runInContext(source + "\nglobalThis.parseCanonicalJSON = parseCanonicalJSON; globalThis.canon = canon; globalThis.b64 = b64;", context);
 
 test("preserves Python float tokens including zero and integral floats", () => {
   const parsed = context.parseCanonicalJSON('{"zero":0.0,"one":1.0,"integer":1}');
@@ -32,4 +32,22 @@ test("uses the last duplicate object key, matching Python json.loads", () => {
 test("rejects malformed or trailing JSON rather than hashing a prefix", () => {
   assert.throws(() => context.parseCanonicalJSON('{"x":1} trailing'));
   assert.throws(() => context.parseCanonicalJSON('{"x":1e999}'));
+});
+
+test("decodes a padded 32-byte Ed25519 public key", () => {
+  const key = context.b64("CT/Spa7uiSrhEvywvuf10x4dxwjku4sUdQxXH0H6lVQ=");
+  assert.equal(key.length, 32);
+});
+
+test("decodes valid base64 with and without padding", () => {
+  assert.deepEqual([...context.b64("AQID")], [1, 2, 3]);
+  assert.deepEqual([...context.b64("AQI=")], [1, 2]);
+  assert.deepEqual([...context.b64("AQ==")], [1]);
+  assert.deepEqual([...context.b64(" AQI=" + String.fromCharCode(10))], [1, 2]);
+});
+
+test("rejects malformed base64 lengths and characters", () => {
+  for (const value of ["A", "AQ=", "AQ$="]) {
+    assert.throws(() => context.b64(value));
+  }
 });
