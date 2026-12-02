@@ -37,7 +37,7 @@ class VaultTransitKeyProviderTest(unittest.TestCase):
         def fake_urlopen(request, timeout):
             method = request.get_method()
             parsed = urlparse(request.full_url)
-            self.calls.append((method, parsed.path, timeout))
+            self.calls.append((method, parsed.path, timeout, request.data))
             if method == "GET" and parsed.path.endswith("/keys/issuer-a"):
                 key = self.keys["issuer-a"]
                 public = key.public_key().public_bytes(
@@ -86,10 +86,14 @@ class VaultTransitKeyProviderTest(unittest.TestCase):
         self.addCleanup(self.patch.stop)
 
     def _provider(self, **kwargs):
+        tenant_key_names = kwargs.pop(
+            "tenant_key_names",
+            {"tenant-a": "issuer-a", "tenant-b": "issuer-b"},
+        )
         return VaultTransitKeyProvider(
             address="https://vault.example",
             token="test-vault-token",
-            tenant_key_names={"tenant-a": "issuer-a", "tenant-b": "issuer-b"},
+            tenant_key_names=tenant_key_names,
             **kwargs,
         )
 
@@ -99,8 +103,8 @@ class VaultTransitKeyProviderTest(unittest.TestCase):
         message = b"portable Verigate proof " * 400  # exercise payloads larger than 4 KiB
         signature = signer.sign(message)
         signer.public_key().verify(signature, message)
-        self.assertTrue(any(path.endswith("/sign/issuer-a") for _, path, _ in self.calls))
-        self.assertTrue(any(path.endswith("/keys/issuer-a") for _, path, _ in self.calls))
+        self.assertTrue(any(path.endswith("/sign/issuer-a") for _, path, _, _ in self.calls))
+        self.assertTrue(any(path.endswith("/keys/issuer-a") for _, path, _, _ in self.calls))
 
     def test_key_version_is_pinned_between_public_key_lookup_and_sign(self):
         provider = self._provider()
@@ -108,6 +112,7 @@ class VaultTransitKeyProviderTest(unittest.TestCase):
         signer.sign(b"intent")
         sign_call = next(call for call in self.calls if call[0] == "POST")
         self.assertEqual(sign_call[1], "/v1/transit/sign/issuer-a")
+        self.assertEqual(json.loads(sign_call[3].decode("utf-8"))["key_version"], 2)
 
     def test_tenant_mapping_selects_distinct_issuer_keys(self):
         provider = self._provider()
