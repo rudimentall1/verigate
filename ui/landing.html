@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Verigate — The Authorization Layer for the Agentic Economy</title>
+<meta name="description" content="Every AI-agent payment is authorized by deterministic policy, stopped at the limit before execution, and provable with a signed receipt your auditor verifies offline.">
+<style>
+body{font-family:system-ui,sans-serif;margin:0;line-height:1.6;color:#111}
+h1{font-size:2.2rem;line-height:1.2;margin:.5rem 0}
+h2{font-size:1.4rem;margin-top:2.2rem}
+section{max-width:960px;margin:0 auto;padding:2rem 1rem}
+.hero{background:#0b1020;color:#fff}
+.hero p{font-size:1.1rem;color:#c9d2e8;max-width:46rem}
+.badge{display:inline-block;font-size:.75rem;letter-spacing:.08em;text-transform:uppercase;border:1px solid #445;border-radius:99px;padding:.15rem .7rem;color:#9fb4e8}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:1rem}
+.card{border:1px solid #ddd;border-radius:.6rem;padding:1rem}
+.price{font-size:1.6rem;font-weight:700}
+.tier em{color:#666;font-style:normal;font-size:.85rem}
+table{border-collapse:collapse;width:100%;font-size:.92rem}
+th,td{border-bottom:1px solid #e2e2e2;text-align:left;padding:.5rem .6rem}
+th{background:#f6f7fa}
+a{color:#0a58ca}
+footer{color:#777;font-size:.85rem;border-top:1px solid #eee;margin-top:2rem}
+</style>
+</head>
+<body>
+<section class="hero">
+  <span class="badge">Agent Authorization Layer</span>
+  <h1>AI proposes.<br>Verigate decides.</h1>
+  <p>Verigate sits between an autonomous agent's intent and the real-world side effect. Every payment is authorized by a deterministic policy, stopped at the limit <strong>before</strong> execution, and provable afterwards with a signed receipt that verifies offline — no trust in our servers required.</p>
+  <p><a href="https://github.com/rudimentall1/verigate" style="color:#fff">GitHub (MIT core)</a> &nbsp;·&nbsp; <a href="verify.html" style="color:#fff">Offline receipt verifier</a></p>
+</section>
+
+<section>
+  <h2>The problem</h2>
+  <p>Agent payments are going live on real rails (x402, USDC, Base). Finance teams can't control them: dashboards explain overspend <em>after the fact</em>, but almost no one can stop an agent at its limit <em>before</em> the money moves — and nobody can prove to an auditor what was allowed and why.</p>
+
+  <h2>What Verigate guarantees</h2>
+  <table>
+    <tr><th>Invariant</th><th>Meaning</th></tr>
+    <tr><td>Decision ≠ execution authority</td><td>A policy ALLOW mints a one-time, short-lived, Ed25519-signed authorization — nothing else can execute.</td></tr>
+    <tr><td>Fail-closed router</td><td>The nonce is consumed <em>before</em> execution; tampering after signing dies at the execution boundary.</td></tr>
+    <tr><td>Offline-verifiable evidence</td><td>Signed receipts verify independently — in your browser, in your audit pipeline, without trusting us.</td></tr>
+    <tr><td>Protocol-agnostic</td><td>Rails change (x402, MPP, AP2): a new adapter, not a rewrite.</td></tr>
+  </table>
+
+  <h2>Five-line integration</h2>
+  <pre style="background:#111;color:#eee;padding:.8rem;border-radius:.4rem;overflow:auto"><code>from verigate_sdk import VerigateGuard
+guard = VerigateGuard(api_base=API_BASE, api_key=API_KEY, agent_id="my-agent")
+ok, result = guard.pay(payee=PAYEE, amount=0.01, network="base-sepolia")
+if not ok:
+    raise SystemExit("blocked by policy — no side effect")</code></pre>
+
+  <h2>Pricing</h2>
+  <div class="grid tier">
+    <div class="card">
+      <h3>Self-hosted</h3>
+      <div class="price">$0</div>
+      <em>MIT core. Run it yourself, forever.</em>
+      <p>Full engine, adapters, offline verifier. No limits in the license.</p>
+    </div>
+    <div class="card">
+      <h3>Team</h3>
+      <div class="price">$99<span style="font-size:.9rem">/mo</span></div>
+      <em>Hosted issuer, API keys, tenant isolation, rate limits, console.</em>
+      <p>For teams shipping paying agents to production.</p>
+    </div>
+    <div class="card">
+      <h3>Scale</h3>
+      <div class="price">Metered</div>
+      <em>Per-authorization pricing at volume.</em>
+      <p>Session channels, evidence export, priority support.</p>
+    </div>
+    <div class="card">
+      <h3>Enterprise</h3>
+      <div class="price">Custom</div>
+      <em>On-prem, KMS/HSM key custody, SSO, audit exports.</em>
+      <p>Your auditors verify everything themselves. That's the point.</p>
+    </div>
+  </div>
+
+  <h2>Track record</h2>
+  <p>Live end-to-end USDC transfer on Base Sepolia through the full Verigate cycle — policy → ALLOW → one-time authorization → nonce consumed → broadcast — with the transaction hash published and the receipt verifiable offline. Failures are labeled as failures. <a href="https://github.com/rudimentall1/verigate">See for yourself →</a></p>
+</section>
+
+<footer>
+  <section style="padding-top:1rem">Verigate — core is MIT-licensed. Positioning and roadmap: GENESIS-PLAN.md in the repository.</section>
+</footer>
+</body>
+</html>
