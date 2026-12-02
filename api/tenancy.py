@@ -19,7 +19,7 @@ from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
 from fastapi import Request
 from starlette.middleware.base import BaseHTTPMiddleware
 
-from attest.key_provider import IssuerKeyProvider, TenantKeyDirectoryProvider
+from attest.key_provider import IssuerKeyProvider, SigningKey, TenantKeyDirectoryProvider
 from attest.keys import load_private_key, load_public_key
 from attest.vault_transit import VaultTransitKeyProvider
 from core.storage import Storage
@@ -161,7 +161,7 @@ class TenantMiddleware(BaseHTTPMiddleware):
             _current_tenant.reset(token)
 
 
-def issuer_private_key(private_key_path: str, tenant_id: str | None = None) -> Any:
+def issuer_private_key(private_key_path: str, tenant_id: str | None = None) -> SigningKey:
     """Return a signing handle; a remote provider never exposes private bytes."""
     provider = _provider()
     if provider is None:
