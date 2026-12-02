@@ -130,8 +130,13 @@ def _provider() -> IssuerKeyProvider | None:
 
 
 def issuer_key_provider_configured() -> bool:
-    """True when issuer signing is delegated to a configured provider."""
-    return _provider() is not None
+    """Validate remote issuer configuration before the API starts serving."""
+    provider = _provider()
+    if provider is None:
+        return False
+    if isinstance(provider, VaultTransitKeyProvider):
+        provider.validate()
+    return True
 
 
 def current_tenant_id() -> str:
