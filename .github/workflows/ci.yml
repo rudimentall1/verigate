@@ -56,6 +56,9 @@ jobs:
       - name: Install contract tooling
         run: npm ci
 
+      - name: Browser ProofPackage verifier regression tests
+        run: node --test tests/verify-package-canonical.test.mjs
+
       - name: Arc wallet client workflow tests
         run: npm run test:arc-client
 
