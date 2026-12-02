@@ -10,6 +10,21 @@
 
 > Этот раздел обновляется при каждом значимом изменении. Новые записи сверху.
 
+### 2026-12-02 — Исправление SDK test fixture и обязательный merge gate
+
+**Наблюдение (проверено по GitHub Actions):**
+- Main tip `d2068a14dda366d2fe6ab498134ed438fbba1223` после PR #99 имеет красный `test` job: 6 из 753 тестов `test_verigate_sdk` падали с `AttributeError: _identity` до assertions. `contracts`, `anna-ui` и `container` прошли.
+- Причина: тестовый fixture создавал `VerigateGuard` через `__new__`, но не инициализировал `_key` и `_identity`, которые production `__call__` использует для подписи `ActionIntent`.
+- Issue #111 содержит полный исправленный исходник. Он создаёт реальный in-memory Ed25519 key и identity через production `public_identity()`; HTTP client остаётся stub. Дополнительно проверяется совпадение `identity_id` запроса с identity подписанта.
+- Исправление закоммичено в `fix/sdk-guard-test-init`: `996cb7371ad7c023ea2ec90138ffac9efff00cf3`. PR #112 открыт в `main`. На момент записи CI PR ещё выполняется; локальный запуск `python -m unittest tests.test_verigate_sdk` в среде GitHub-коннектора недоступен и не заявляется как выполненный.
+
+**Правило merge-дисциплины (обязательно для всех веток и PR):**
+- Не вливать PR, если его `test` job не завершился `success` на точном HEAD PR.
+- Перед merge проверить все обязательные jobs и отсутствие ожидающих проверок; зелёный статус старого коммита не засчитывается.
+- После каждого merge и после каждого каскада merge-операций повторно проверить CI на актуальном `main` HEAD. Если `test` красный или pending — остановить дальнейшие merge.
+- CI-flake не считать зелёным и не маскировать как инфраструктурную проблему: rerun, установить причину, получить успешный результат на точном HEAD.
+- Merge gate — часть fail-closed продукта и его продаваемого evidence/track record.
+
 ### 2026-12-02 — P1 закрыт (живой USDC-трансфер верифицирован); рыночная боль подтверждена Bain; оператор подтвердил консенсус
 
 **Сделано (проверено):**
@@ -162,12 +177,12 @@ flowchart TD
 | 4 | Tenant-изоляция + API-ключи + rate limits | pending (каркас `api/tenancy.py`, `api/auth.py` есть) |
 | 5 | Verigate Console MVP | pending |
 | 6 | Браузерная offline-проверка Ed25519-receipt | pending |
-| 7 | Agent SDK ≤5 строк | pending |
+| 7 | Agent SDK ≤5 строк | 🔄 Реализация в main через PR #99; test fixture регрессия исправляется в PR #112, acceptance — только после зелёного CI на точном PR HEAD и main tip |
 | 8 | Session-Channel adapter (MPP) | pending |
 | 9 | Landing + тарифы | pending |
 | 10 | Metered-биллинг (Stripe) | pending |
 
-**Merge-дисциплина:** стек PR #69–83 (wallet-governance) заморожен до закрытия Дней 3–10; PR #88 (break import cycle) — кандидат в следующую merge-очередь после hosted-MVP.
+**Merge-дисциплина:** стек PR #69–83 (wallet-governance) заморожен до закрытия Дней 3–10; PR #88 (break import cycle) — кандидат в следующую merge-очередь после hosted-MVP. Дополнительно действует обязательный merge gate из checkpoint выше: ни один PR не вливается с красным или pending `test` job; после каждого merge-каскада проверяется актуальный `main` tip.
 
 После MVP: Enterprise evidence export → пилоты с 2–3 платформами → Verigate Protocol Spec.
 
