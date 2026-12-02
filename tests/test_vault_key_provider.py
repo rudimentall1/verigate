@@ -145,6 +145,13 @@ class VaultTransitKeyProviderTest(unittest.TestCase):
         with self.assertRaises(KeyProviderError):
             signer.sign(b"intent")
 
+    def test_startup_validation_loads_every_tenant_public_key(self):
+        provider = self._provider()
+        provider.validate()
+        key_paths = [path for method, path, _, _ in self.calls if method == "GET"]
+        self.assertIn("/v1/transit/keys/issuer-a", key_paths)
+        self.assertIn("/v1/transit/keys/issuer-b", key_paths)
+
 
 if __name__ == "__main__":
     unittest.main()
