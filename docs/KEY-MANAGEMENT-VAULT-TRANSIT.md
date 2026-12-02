@@ -1,6 +1,6 @@
 # Issuer key management: Vault Transit
 
-Status: implemented adapter, not yet validated against a live Vault deployment.
+Status: adapter and live Vault Transit API contract are tested against an ephemeral Vault dev server in CI. A customer/production Vault deployment and HSM-backed custody are not yet validated.
 
 ## Why this exists
 
@@ -95,7 +95,7 @@ The tenant map activates tenant-key mode. The authenticated tenant selects both 
 
 This adapter is a Vault Transit KMS integration. It does not by itself prove that signing operations execute inside a physical HSM. HSM-backed custody depends on the Vault deployment's own supported HSM/managed-key configuration and must be independently validated by the operator.
 
-The adapter has been unit-tested with a deterministic fake Vault HTTP endpoint. No live Vault instance, token, HSM, or production key is configured in this repository. A live integration test and deployment-specific key-rotation drill remain release gates.
+The adapter has both deterministic mock tests and a CI integration test against an ephemeral Vault dev server. The CI test creates an Ed25519 Transit key, signs and verifies a payload larger than 4 KiB, rotates the key, proves that a cached signer remains pinned to the old version, and verifies a new signer uses the new version. No customer/production Vault instance, production token, or physical HSM is configured in this repository. A deployment-specific rotation/recovery drill remains a release gate.
 
 Official API references:
 - [Vault Transit API](https://developer.hashicorp.com/vault/api-docs/secret/transit)
