@@ -13,6 +13,7 @@ Endpoints:
   POST /v1/execution/consume
   POST /v1/outcomes/attest
   GET  /v1/evidence/outcome/{authorization_id}
+  GET  /v1/evidence/proof-package/{authorization_id}
   GET  /v1/execution/networks
   GET  /v1/authority/capabilities/{id}
   POST /v1/verify
@@ -40,7 +41,7 @@ from decimal import Decimal
 from pathlib import Path
 
 from fastapi import FastAPI, HTTPException
-from fastapi.responses import JSONResponse, PlainTextResponse
+from fastapi.responses import JSONResponse, PlainTextResponse, Response
 from fastapi.staticfiles import StaticFiles
 
 from api.auth import ApiKeyMiddleware
@@ -66,6 +67,12 @@ from core.engine import GuardrailEngine
 from core.evidence import EvidenceGraph
 from core.evidence_service import EvidenceGraphService
 from core.evidence_manifest import build_manifest, verify_manifest
+from core.proof_package import (
+    PACKAGE_MEDIA_TYPE,
+    build_proof_package,
+    serialize_proof_package,
+    verify_proof_package,
+)
 from core.outcome import OutcomeAttestationService
 from core.governance import (
     AuthorityGovernanceService,
@@ -1351,7 +1358,7 @@ def verify_adversarial(req: AdversarialVerificationRequest) -> dict:
 
 @app.get("/v1/evidence/manifest/{authorization_id}")
 def evidence_manifest(authorization_id: str) -> dict:
-    """Export a signed, portable evidence package for offline verification."""
+    """Export the signed evidence manifest for one authorization."""
     assert _storage is not None
     try:
         graph = EvidenceGraph(
@@ -1364,9 +1371,51 @@ def evidence_manifest(authorization_id: str) -> dict:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
 
 
+@app.get(
+    "/v1/evidence/proof-package/{authorization_id}",
+    response_class=Response,
+    responses={
+        200: {
+            "content": {
+                PACKAGE_MEDIA_TYPE: {
+                    "schema": {"type": "object"},
+                }
+            }
+        }
+    },
+)
+def evidence_proof_package(authorization_id: str) -> Response:
+    """Download a deterministic, self-contained ProofPackage for offline verification."""
+    manifest = evidence_manifest(authorization_id)
+    try:
+        package = build_proof_package(manifest)
+        validation = verify_proof_package(
+            package,
+            trusted_public_key_b64=manifest.get("issuer_public_key_b64"),
+        )
+        if not validation.get("valid"):
+            raise ValueError("generated ProofPackage failed independent self-verification")
+        content = serialize_proof_package(package)
+    except (TypeError, ValueError) as exc:
+        raise HTTPException(
+            status_code=422,
+            detail="evidence cannot be exported as a valid ProofPackage",
+        ) from exc
+    safe_id = re.sub(r"[^A-Za-z0-9._-]", "_", authorization_id)[:80] or "evidence"
+    return Response(
+        content=content,
+        media_type=PACKAGE_MEDIA_TYPE,
+        headers={
+            "Content-Disposition": f'attachment; filename="verigate-proof-{safe_id}.json"',
+            "Cache-Control": "private, no-store",
+            "X-Content-Type-Options": "nosniff",
+        },
+    )
+
+
 @app.post("/v1/evidence/manifest/verify")
 def verify_evidence_manifest(manifest: dict, trusted_issuer_public_key_b64: str | None = None) -> dict:
-    """Verify a portable evidence package without reading Verigate storage."""
+    """Verify a signed evidence manifest without reading Verigate storage."""
     return verify_manifest(manifest, trusted_issuer_public_key_b64)
 
 

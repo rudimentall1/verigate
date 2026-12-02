@@ -31,7 +31,7 @@ AI agents can propose consequential actions. Verigate decides whether the agent 
 
 [View the technical demo](docs/media/verigate-demo.mp4)
 
-- **Status.** Working open-source authorization protocol (MIT). The latest `main` CI run completed successfully across four jobs: **662 Python tests**, **64/64 Anna UI E2E tests**, contract tests, container/API-auth checks, strict Anna schema-4 validation and Linux Executa 0.1.18 build/smoke ([CI run](https://github.com/rudimentall1/verigate/actions/runs/43179226473), commit `9f7b2e4`). Four-platform Executa 0.1.18 reproducible builds, extracted-package smoke tests and checksum verification also passed ([build run](https://github.com/rudimentall1/verigate/actions/runs/42989643581)). Anna App **0.1.31** with bundled Executa **0.1.18** is cut as an immutable Draft, not Marketplace-published. The verified live Cloud Agent invocation still belongs to the previous App 0.1.30 / Executa 0.1.17 cut; a fresh live invocation on 0.1.18 has not been verified. One 0.000001 USDC Base transfer was independently checked on-chain. See [current Anna release status](anna/docs/RELEASE-STATUS.md) for evidence boundaries. The generic Verigate API is not a hosted multi-tenant service: see [Current state](#current-state), [docs/security-configuration.md](docs/security-configuration.md) and [docs/threat-model.md](docs/threat-model.md).
+- **Status.** Working open-source authorization protocol (MIT). The most recent completed full CI run on `main` after PR #113 passed across four jobs: **763 Python tests**, **69/69 Anna UI flow tests**, contract tests, container/API-auth checks, strict Anna schema-4 validation and Linux Executa 0.1.18 build/smoke ([CI run](https://github.com/rudimentall1/verigate/actions/runs/46873829272), commit `d7dba62`). Four-platform Executa 0.1.18 reproducible builds, extracted-package smoke tests and checksum verification also passed ([build run](https://github.com/rudimentall1/verigate/actions/runs/42989643581)). Anna App **0.1.31** with bundled Executa **0.1.18** is cut as an immutable Draft, not Marketplace-published. The verified live Cloud Agent invocation still belongs to the previous App 0.1.30 / Executa 0.1.17 cut; a fresh live invocation on 0.1.18 has not been verified. One 0.000001 USDC Base transfer was independently checked on-chain. See [current Anna release status](anna/docs/RELEASE-STATUS.md) for evidence boundaries. The API has an opt-in tenant-scoped mode, but this repository is not a production hosted multi-tenant SaaS: see [Current state](#current-state), [docs/security-configuration.md](docs/security-configuration.md) and [docs/threat-model.md](docs/threat-model.md).
 
 ## Human delegation and agent authority
 
@@ -111,7 +111,7 @@ Verigate makes **authority** a first-class protocol object: identity, capabiliti
 
 ## Current state
 
-This repository contains a runnable Genesis 2.0 authority lifecycle and its verification boundaries. It is a protocol implementation/demo, not a hosted multi-tenant service. Specifically:
+This repository contains a runnable Genesis 2.0 authority lifecycle and its verification boundaries. It includes basic tenant-scoped API mode, but it is not a production hosted multi-tenant SaaS. Specifically:
 
 | Component | Status |
 |---|---|
@@ -133,7 +133,7 @@ This repository contains a runnable Genesis 2.0 authority lifecycle and its veri
 | Authorization service | **Real.** Generic `ActionIntent` decisions can mint the same portable receipt and one-time authority used by payment and other execution flows. |
 | Execution enforcement boundary | **Real.** One-time signed capabilities are consumed fail-closed; the router binds the exact adapter, target, and execution artifact. Tool handlers are also identity-bound by fingerprint. |
 | Transitive executor confinement | **Explicit boundary.** The default tool scope is **direct**: Verigate proves which registered handler it invoked, but does not claim to sandbox arbitrary subprocesses, Git hooks, child tools, or other effects created inside that trusted handler. A `transitive` execution claim is rejected unless the adapter explicitly implements that stronger enforcement scope. |
-| Multi-tenant / key management | **Partially built.** Opt-in per-tenant issuer keys (`VERIGATE_TENANT_KEY_DIR`, `X-Verigate-Tenant` header) and issuer key encryption at rest (`VERIGATE_KEY_PASSPHRASE`). **Not built:** hosted KMS/HSM-backed key custody and key-rotation tooling; keys still live on the deployment's local disk. |
+| Multi-tenant / key management | **Partially built.** Opt-in per-tenant issuer keys via local directories with encryption at rest, plus optional Vault Transit KMS remote Ed25519 issuer signing and strict tenant→key mapping. **Still missing:** live Vault deployment/rotation validation, governance-key migration to KMS, verified HSM-backed custody, PostgreSQL/Redis, RBAC and SSO. |
 
 ### Execution boundary and transitive effects
 
@@ -199,6 +199,8 @@ PYTHONPATH=. python3 demo_live_solana_devnet.py --sender-keypair path/to/devnet-
 Verigate can export a **self-contained authority proof** that a third party can verify without access to the Verigate runtime, database, API, or live authority state.
 
 A checked-in reference artifact lives in [`examples/authority-proof/`](examples/authority-proof/): it contains the proof package and the issuer's public key. The private key is never distributed.
+
+Hosted tenants can download the same self-contained format through the authenticated `GET /v1/evidence/proof-package/{authorization_id}` endpoint. The API returns canonical ProofPackage bytes; the recipient still needs the issuer public key from a separately trusted channel. See [ProofPackage API export](docs/PROOF-PACKAGE-EXPORT.md) and [Vault Transit key management](docs/KEY-MANAGEMENT-VAULT-TRANSIT.md).
 
 Verify the artifact locally:
 
