@@ -3,9 +3,20 @@
 The guard is tested against a stubbed client — no network, no API.
 Invariants (AGENTS.md): False means no execution, always — transport
 failure, denial, malformed response, or non-executable consumption.
+
+The original version of this file (PR #99) built guards via
+``VerigateGuard.__new__`` without setting ``_identity`/`_key``, so every
+test crashed with AttributeError before reaching an assertion — the cause
+of the red ``test`` job on main after that merge. Guards here are built
+with a real in-memory Ed25519 key and a real public identity via
+`agent_sdk.public_identity`, so ``__call__`` follows its actual code path:
+sign_action_intent over the ActionIntent.
 """
 import unittest
 
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+
+from integrations.agent_sdk import public_identity
 from integrations.verigate_sdk import VerigateGuard
 
 
@@ -22,9 +33,16 @@ class _StubClient:
         return self.result
 
 
-def _guard(client) -> VerigateGuard:
+def _guard(client, agent_id="test-agent") -> VerigateGuard:
+    """Build a VerigateGuard with a real in-memory key and identity.
+
+    Only the HTTP client is stubbed; everything else (identity, signing)
+    is the production code path. No key file is written, no network used.
+    """
     guard = VerigateGuard.__new__(VerigateGuard)
-    guard._agent_id = "test-agent"
+    guard._key = Ed25519PrivateKey.generate()
+    guard._identity = public_identity(guard._key, agent_id)
+    guard._agent_id = agent_id
     guard._capability_id = "cap-test"
     guard._client = client
     guard.last_result = None
@@ -66,6 +84,7 @@ class VerigateGuardTest(unittest.TestCase):
         g("mcp.tool.call", "demo.tool", "test purpose")
         request = client.calls[0]
         self.assertTrue(request["agent_signature"])
+        self.assertEqual(request["identity_id"], g._identity["identity_id"])
         self.assertEqual(request["capability_id"], "cap-test")
         self.assertTrue(request["intent_id"].startswith("test-agent-"))
 
