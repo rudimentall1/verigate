@@ -44,7 +44,8 @@ class VaultTransitLiveIntegrationTest(unittest.TestCase):
                 method=method,
             )
             with urlopen(req, timeout=3) as response:
-                return json.loads(response.read().decode("utf-8"))
+                raw = response.read()
+            return json.loads(raw.decode("utf-8")) if raw else {}
 
         cls.vault_request = staticmethod(request)
         last_error = None
@@ -59,6 +60,7 @@ class VaultTransitLiveIntegrationTest(unittest.TestCase):
         if last_error is not None:
             raise RuntimeError("ephemeral Vault did not become ready") from last_error
 
+        request("POST", "sys/mounts/transit", {"type": "transit"})
         request("POST", f"transit/keys/{cls.key_name}", {"type": "ed25519"})
         cls.provider_v1 = VaultTransitKeyProvider(
             address=cls.address,
