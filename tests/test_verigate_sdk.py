@@ -1,12 +1,10 @@
-"""VerigateGuard five-line SDK tests (Day 7).
+"""VerigateGuard tests (unittest style; CI runs unittest discover).
 
-The guard is tested against a stubbed VerigateClient — no network, no
-API. The security invariants (from AGENTS.md): False means no execution,
-always — transport failure, denial, or non-executable consumption.
+The guard is tested against a stubbed client — no network, no API.
+Invariants (AGENTS.md): False means no execution, always — transport
+failure, denial, malformed response, or non-executable consumption.
 """
-from __future__ import annotations
-
-import pytest
+import unittest
 
 from integrations.verigate_sdk import VerigateGuard
 
@@ -25,46 +23,52 @@ class _StubClient:
 
 
 def _guard(client) -> VerigateGuard:
-    g = VerigateGuard.__new__(VerigateGuard)
-    from integrations.http_client import VerigateError
-
-    g._agent_id = "test-agent"
-    g._capability_id = "cap-test"
-    g._client = client
-    g.last_result = None
-    g._error_cls = VerigateError
-    return g
+    guard = VerigateGuard.__new__(VerigateGuard)
+    guard._agent_id = "test-agent"
+    guard._capability_id = "cap-test"
+    guard._client = client
+    guard.last_result = None
+    return guard
 
 
-def test_allowed_and_consumed_returns_true():
-    g = _guard(_StubClient(result={"authorized": True, "consumption": {"execute": True}}))
-    assert g("usdc.transfer", "usdc:base", "pay invoice") is True
-    assert g.last_result is not None
+class VerigateGuardTest(unittest.TestCase):
+    def test_allowed_and_consumed_returns_true(self):
+        g = _guard(_StubClient(
+            result={"authorized": True,
+                    "consumption": {"execute": True}}))
+        self.assertIs(g("usdc.transfer", "usdc:base", "pay invoice"), True)
+        self.assertIsNotNone(g.last_result)
+
+    def test_denied_returns_false(self):
+        g = _guard(_StubClient(
+            result={"authorized": False, "consumption": None}))
+        self.assertIs(g("usdc.transfer", "usdc:base", "pay invoice"), False)
+
+    def test_transport_error_fails_closed(self):
+        from integrations.http_client import VerigateError
+
+        g = _guard(_StubClient(error=VerigateError("connection refused")))
+        self.assertIs(g("usdc.transfer", "usdc:base", "pay invoice"), False)
+        self.assertIsNone(g.last_result)
+
+    def test_malformed_response_fails_closed(self):
+        g = _guard(_StubClient(result={"unexpected": "shape"}))
+        self.assertIs(g("usdc.transfer", "usdc:base", "pay invoice"), False)
+
+    def test_consume_denied_returns_false(self):
+        g = _guard(_StubClient(
+            result={"authorized": True, "consumption": {"execute": False}}))
+        self.assertIs(g("usdc.transfer", "usdc:base", "pay invoice"), False)
+
+    def test_request_carries_signature_and_binding(self):
+        client = _StubClient(result={"authorized": False, "consumption": None})
+        g = _guard(client)
+        g("mcp.tool.call", "demo.tool", "test purpose")
+        request = client.calls[0]
+        self.assertTrue(request["agent_signature"])
+        self.assertEqual(request["capability_id"], "cap-test")
+        self.assertTrue(request["intent_id"].startswith("test-agent-"))
 
 
-def test_denied_returns_false():
-    g = _guard(_StubClient(result={"authorized": False, "consumption": {}}))
-    assert g("usdc.transfer", "usdc:base", "pay invoice") is False
-
-
-def test_transport_error_fails_closed():
-    from integrations.http_client import VerigateError
-
-    g = _guard(_StubClient(error=VerigateError("connection refused")))
-    assert g("usdc.transfer", "usdc:base", "pay invoice") is False
-    assert g.last_result is None
-
-
-def test_consume_denied_returns_false():
-    g = _guard(_StubClient(result={"authorized": True, "consumption": {"execute": False}}))
-    assert g("usdc.transfer", "usdc:base", "pay invoice") is False
-
-
-def test_intent_signature_bound_to_request():
-    client = _StubClient(result={"authorized": False, "consumption": {}})
-    g = _guard(client)
-    g("mcp.tool.call", "demo.tool", "test purpose")
-    request = client.calls[0]
-    assert request["agent_signature"]
-    assert request["capability_id"] == "cap-test"
-    assert request["intent_id"].startswith("test-agent-")
+if __name__ == "__main__":
+    unittest.main()
