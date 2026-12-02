@@ -10,6 +10,20 @@
 
 > Этот раздел обновляется при каждом значимом изменении. Новые записи сверху.
 
+### 2026-12-02 — Vault Transit live integration and rotation verified in CI
+
+**Результат PR #117:**
+- PR #117 merged в main commit `2ee8fa9dd088848e677873b9b10365d1af7fd584`.
+- Post-merge CI run `46876821607`: все 4 jobs зелёные; **768 Python tests**, **69/69 Anna UI flow tests**, contracts и container checks.
+- В test job теперь запускается ephemeral HashiCorp Vault 1.18.3 с Transit engine. Интеграционный тест создаёт Ed25519 key, подписывает/проверяет payload >9 KiB, ротирует ключ и проверяет, что старый signer остаётся на v1, а новый provider использует v2.
+- Проверен реальный формат Vault public key: base64 от raw 32-byte Ed25519 key. Адаптер декодирует его и сохраняет PEM fallback.
+- Это доказывает совместимость адаптера с реальным Vault Transit API и семантику key-version pinning в CI. Это **не** доказывает работу в customer/production Vault, recovery в production, governance-key KMS или физический HSM.
+
+**Текущий KMS scope:**
+- Vault Transit покрывает issuer signing key. Governance signing key остаётся на локальном key path.
+- Production Vault deployment, ACL/token provisioning, backup/recovery drill и HSM-backed custody требуют отдельной настройки и проверки.
+- Локальный запуск полного test suite без `VERIGATE_VAULT_TEST_ADDR` пропускает live integration class; CI test job поднимает Vault и выполняет оба live-теста.
+
 ### 2026-12-02 — ProofPackage export API merged; Evidence Export gate closed
 
 **Реализация и CI проверены:**
@@ -53,7 +67,7 @@
 - Post-merge CI run `46873829272`: все 4 jobs зелёные (`test`, `contracts`, `container`, `anna-ui`); Python suite — 763/763.
 - Реализована удалённая Ed25519-подпись через Vault Transit, tenant→key mapping, pinning версии ключа, startup validation, TLS и fail-closed без fallback на локальный issuer key.
 - Это software KMS integration только для issuer signing key. Governance key пока остаётся на локальном key path. Физический HSM не считается поддержанным или проверенным автоматически; это зависит от HSM/managed-key конфигурации Vault и отдельной проверки.
-- Live Vault/HSM instance и production credentials не предоставлены; поэтому реальная KMS/HSM эксплуатация, ротация и восстановление ещё не подтверждены.
+- Customer/production Vault instance, production credentials и HSM не предоставлены. Эфемерная Vault integration/rotation проверена в CI; production deployment/recovery и HSM всё ещё не подтверждены.
 
 **Решение по готовности:**
 - Protocol/USDC pilot core и offline proof MVP готовы к ограниченным design-partner пилотам после подтверждения публичного hosted deployment и KMS-пути клиента.
@@ -192,7 +206,7 @@ flowchart TD
 
 **Уже реализовано в репозитории:** hosted API/auth; tenant-scoped SQLite storage и локальный tenant key directory; базовый token-bucket rate limiter; Agent SDK; browser offline verifier; payment-check console; Session-Channel adapter; proof package + standalone verifier; Authority Proof Protocol v1.
 
-**Дозавозка до hosted SaaS:** PostgreSQL + migrations; Redis/distributed rate limits; организации/users/RBAC/SSO; полноценная admin console; production billing provider/webhooks; KMS/HSM deployment and rotation drills; operational SLO/backup/incident support. Vault Transit issuer adapter и authenticated ProofPackage export endpoint merged в main; governance key остаётся локальным, live Vault/HSM deployment и rotation drill не выполнены.
+**Дозавозка до hosted SaaS:** PostgreSQL + migrations; Redis/distributed rate limits; организации/users/RBAC/SSO; полноценная admin console; production billing provider/webhooks; KMS/HSM deployment and rotation drills; operational SLO/backup/incident support. Vault Transit issuer adapter и authenticated ProofPackage export endpoint merged; ephemeral Vault API/rotation integration проходит в CI; governance key остаётся локальным, production Vault recovery и HSM-backed custody не проверены.
 
 ## 6. Бизнес-модель
 
@@ -219,7 +233,7 @@ flowchart TD
 
 **Merge-дисциплина:** стек PR #69–83 (wallet-governance) заморожен до закрытия Дней 3–10; PR #88 (break import cycle) — кандидат в следующую merge-очередь после hosted-MVP. Дополнительно действует обязательный merge gate из checkpoint выше: ни один PR не вливается с красным или pending `test` job; после каждого merge-каскада проверяется актуальный `main` tip.
 
-Следующий этап: (1) live Vault Transit integration + key-rotation/recovery drill для issuer key; (2) protocol conformance vectors и cross-language verifier/SDK tests для существующего Authority Proof v1; (3) browser ProofPackage verification для CFO demo; (4) 2–3 paid design-partner pilots по x402/agent-wallet pipeline. Отдельно: перенести governance signing в KMS; HSM, PostgreSQL/Redis, SSO и Stripe остаются отдельными enterprise/SaaS gates.
+Следующий этап: (1) production Vault deployment, least-privilege ACL, backup/recovery drill и отдельный governance-key KMS path; (2) protocol conformance vectors и cross-language verifier/SDK tests для существующего Authority Proof v1; (3) browser ProofPackage verification для CFO demo; (4) 2–3 paid design-partner pilots по x402/agent-wallet pipeline. Физический HSM, PostgreSQL/Redis, SSO и Stripe остаются отдельными enterprise/SaaS gates.
 
 ## 8. Риски и обходные пути
 
@@ -231,7 +245,7 @@ flowchart TD
 | Enterprise-цикл долог | Team-tier + консалтинг + платный пилот финансируют разработку |
 | Смена платёжного рельса | Protocol-agnostic; новый adapter, не переписывание |
 | Размывание фокуса (72 репо, 20+ открытых PR) | Карта §4; новые идеи = pack/adapter; заморозка стека 69–83; merge-очередь |
-| Local-disk ключи без KMS | Vault Transit issuer KMS adapter merged; governance key remains local; live Vault validation, rotation drill and HSM-backed custody proof are still required before enterprise claims |
+| Local-disk ключи без KMS | Vault Transit issuer KMS adapter merged and exercised against ephemeral Vault in CI; governance key remains local; production Vault recovery and HSM-backed custody proof remain required before enterprise claims |
 
 ## 9. Ответ на главный вопрос
 
