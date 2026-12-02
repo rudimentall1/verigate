@@ -452,7 +452,7 @@ This section supersedes earlier "unmerged/pending" statements above where they c
 
 - Work is recorded on `feature/browser-proof-package-verify`; no changes were made to `main`, no PR was merged, and no production service or live credential was touched.
 - The browser verifier uses the existing authority-lifecycle proof pipeline. The UI reports `VALID` only after the complete pipeline succeeds; partial verification is fail-closed.
-- The browser run was performed against the reference package in the local browser test page. The page makes no network calls; the ProofPackage, issuer key and optional governance pins remain in the browser.
+- The browser run was performed against the reference package in a locally generated standalone browser page. The page makes no remote network calls; the ProofPackage, issuer key and optional governance pins remain in the browser. The generated HTML and its build script are not yet committed, so clean-checkout reproducibility remains a merge gate.
 
 ### Implementation and regression coverage
 
@@ -480,7 +480,7 @@ This section supersedes earlier "unmerged/pending" statements above where they c
 
 1. Run browser negative tests: mutate a package field, substitute the issuer public key, alter the manifest signature, and supply an incorrect governance-policy digest. Every case must return `INVALID` or fail the corresponding trust check; no partial result may show `VALID`.
 2. Run the exact branch CI after these commits and record the result against the final head SHA. Do not infer CI success from local Node tests.
-3. Keep the work on this feature branch until the complete diff, browser negative tests and CI are reviewed. Do not merge to `main` yet.
+3. Commit the standalone HTML page and its build script; run browser negative tests and final-head CI. Keep the work on this feature branch until all gates pass. Do not merge to `main` yet.
 
 ### Files updated for this milestone
 
@@ -489,3 +489,6 @@ This section supersedes earlier "unmerged/pending" statements above where they c
 - `docs/verigate-authority-proof-v1.md`
 - `README.md` — Genesis architecture milestone
 - `docs/SESSION-CHECKPOINT.md`
+- `GENESIS-PLAN.md` — живой Genesis checkpoint и MVP gate
+- `ui/BROWSER-VERIFY-PACKAGE.md`
+- `ui/verify-package-README.md`
