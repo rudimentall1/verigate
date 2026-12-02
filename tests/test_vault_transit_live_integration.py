@@ -103,6 +103,9 @@ class VaultTransitLiveIntegrationTest(unittest.TestCase):
 
         self.assertGreater(signer_v2.key_version, signer_v1.key_version)
         self.assertNotEqual(public_v1, public_v2)
+        # The cached v1 signer remains pinned and can still sign with v1.
+        signature_v1_after_rotation = signer_v1.sign(message)
+        signer_v1.public_key().verify(signature_v1_after_rotation, message)
         # Rotation must not retroactively invalidate evidence signed by v1.
         signer_v1.public_key().verify(signature_v1, message)
 
