@@ -1,6 +1,6 @@
-import json
 import os
 import unittest
+from contextlib import ExitStack
 from unittest.mock import patch
 
 from fastapi.testclient import TestClient
@@ -89,6 +89,7 @@ class ApiProofPackageExportTest(unittest.TestCase):
 
     def _patched_graph(self):
         return (
+            patch("api.main._storage", object()),
             patch("api.main.EvidenceGraph", _FakeEvidenceGraph),
             patch("api.main.issuer_public_key", return_value=object()),
             patch("api.main.load_public_key", return_value=object()),
@@ -102,7 +103,9 @@ class ApiProofPackageExportTest(unittest.TestCase):
             self.client.get("/v1/evidence/proof-package/auth-123").status_code,
             401,
         )
-        with self._patched_graph()[0] as p0, self._patched_graph()[1] as p1, self._patched_graph()[2] as p2, self._patched_graph()[3] as p3, self._patched_graph()[4] as p4:
+        with ExitStack() as stack:
+            for patcher in self._patched_graph():
+                stack.enter_context(patcher)
             response = self.client.get(
                 "/v1/evidence/proof-package/auth-123",
                 headers=headers,
@@ -121,9 +124,11 @@ class ApiProofPackageExportTest(unittest.TestCase):
                 raise LookupError("authorization evidence not found")
 
         headers = {"Authorization": "Bearer proof-export-test-key"}
-        with patch("api.main.EvidenceGraph", _MissingEvidenceGraph), patch(
-            "api.main.issuer_public_key", return_value=object()
-        ), patch("api.main.load_public_key", return_value=object()):
+        with patch("api.main._storage", object()), patch(
+            "api.main.EvidenceGraph", _MissingEvidenceGraph
+        ), patch("api.main.issuer_public_key", return_value=object()), patch(
+            "api.main.load_public_key", return_value=object()
+        ):
             response = self.client.get(
                 "/v1/evidence/proof-package/missing",
                 headers=headers,
