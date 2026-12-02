@@ -173,6 +173,21 @@ class VaultTransitKeyProviderTest(unittest.TestCase):
         ):
             self.assertTrue(tenancy.tenant_key_mode())
 
+    def test_remote_vault_requires_tls_and_finite_timeout(self):
+        with self.assertRaises(ValueError):
+            VaultTransitKeyProvider(
+                address="http://vault.example",
+                token="token",
+                default_key_name="issuer",
+            )
+        with self.assertRaises(ValueError):
+            VaultTransitKeyProvider(
+                address="https://vault.example",
+                token="token",
+                default_key_name="issuer",
+                timeout=float("nan"),
+            )
+
 
 if __name__ == "__main__":
     unittest.main()
