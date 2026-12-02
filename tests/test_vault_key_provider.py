@@ -1,5 +1,6 @@
 import base64
 import json
+import os
 import unittest
 from unittest.mock import patch
 from urllib.parse import urlparse
@@ -8,6 +9,7 @@ from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
 from attest.vault_transit import KeyProviderError, VaultTransitKeyProvider
+import api.tenancy as tenancy
 
 
 class _Response:
@@ -151,6 +153,25 @@ class VaultTransitKeyProviderTest(unittest.TestCase):
         key_paths = [path for method, path, _, _ in self.calls if method == "GET"]
         self.assertIn("/v1/transit/keys/issuer-a", key_paths)
         self.assertIn("/v1/transit/keys/issuer-b", key_paths)
+
+    def test_remote_provider_failure_never_falls_back_to_local_key_file(self):
+        class _FailingProvider:
+            def get_private_key(self, tenant_id):
+                raise KeyProviderError("Vault unavailable")
+
+        with patch("api.tenancy._provider", return_value=_FailingProvider()):
+            with patch("api.tenancy.load_private_key") as local_loader:
+                with self.assertRaises(KeyProviderError):
+                    tenancy.issuer_private_key("keys/issuer.key", "tenant-a")
+                local_loader.assert_not_called()
+
+    def test_tenant_vault_mapping_activates_tenant_auth_mode(self):
+        with patch.dict(
+            os.environ,
+            {"VERIGATE_TENANT_VAULT_KEYS": '{"acme":"verigate-acme"}'},
+            clear=False,
+        ):
+            self.assertTrue(tenancy.tenant_key_mode())
 
 
 if __name__ == "__main__":
