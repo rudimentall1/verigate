@@ -1,7 +1,7 @@
 # GENESIS PLAN — Verigate: The Authorization Layer for the Agentic Economy
 
 > **Статус документа:** активная стратегия (живой документ).
-> **Владелец:** Founder/CTO. **Обновлено:** 2026-12-01.
+> **Владелец:** Founder/CTO. **Обновлено:** 2026-12-02.
 > **Правило истины:** факты отличать от допущений; проверенные вещи помечать как проверенные, планы — как планы (правила из `AGENTS.md` сохраняют силу и здесь).
 
 ---
@@ -9,6 +9,27 @@
 ## 0. CHECKPOINT (живой журнал изменений)
 
 > Этот раздел обновляется при каждом значимом изменении. Новые записи сверху.
+
+### 2026-12-02 — P1 закрыт (живой USDC-трансфер верифицирован); рыночная боль подтверждена Bain; оператор подтвердил консенсус
+
+**Сделано (проверено):**
+- Второй live-прогон пилота закрыл P1: tx `0x0f031c5263bcfed6eaab7c109bf250ab28a1ceb47c41c50d6ccaf6ec36d793f3` (Base Sepolia, блок 66095921, success, 120+ подтверждений на момент проверки 2026-12-01, авторизованный calldata — точное совпадение). SUBMITTED-receipt с реальным tx hash; evidence-пара Run 1 (честный FAILED-note) / Run 2 (SUBMITTED) зафиксирована в PR #94 вместе с фикс-ом идемпотентного рерана пилота.
+- Рынок: **Bain Agentic AI Cost Governance Survey** (октябрь 2026, n=150; публикация 23.11.2026): >75% фин. лидеров — неожиданные агентные затраты; только **17%** могут автоматически остановить агента на лимите; 30% имеют агентные spend-лимиты; 87% требуют human-review значимых действий агента. Позиционирование доформулировано: продаём **«предотвращение до исполнения + независимо проверяемое доказательство»**, а не «мониторинг расходов» (dashboard объясняет перерасход постфактум — Bain; Verigate предотвращает его до исполнения).
+- Конкурентный ландшафт: spend-control/policy layer переполнен одноцелевыми ранними тулами (PinkWallet market map, 28.09.2026); инкамбенты встраивают лимиты в собственные рельсы (AWS AgentCore Payments GA 18.08.2026; Fireblocks Agentic Payments Suite 20.05.2026; Visa TAP; AP2 → FIDO Alliance 28.04.2026) — но привязанные к своим кошелькам/системам. Окно для независимого protocol-agnostic control-слоя оценено в 12–18 месяцев (**оценка, не факт**).
+- CI на main зелёный (прогоны 2026-12-01 на `a344ff2` и предшествующих; суммарно 435 прогонов).
+- Стратегический аудит репозитория (2026-12-02): ядро `core/`, `enforcement/`, `api/` изучены; вывод — **ядро зрелое, переписывать нечего**; главные риски — merge-дисциплина (PR #94/#95 не в main) и local-disk ключи без KMS (enterprise-блокер, в roadmap).
+
+**Консенсус решений (подтверждён оператором 2026-12-02):**
+- Ядро не переписывать, продолжать упаковку. Оператор подтвердил стратегию в целом.
+- PR #94 (идемпотентный реран + P1-closed evidence) и PR #95 (hosted API на порту 8001) — **merge в main руками оператора, первоочередно**; ИИ-коннектор merge не выполняет.
+- Стек PR #69–83 (wallet-governance, 11 цепных черновиков) — **заморожен до hosted-MVP**: не вливать и не развивать до закрытия Дней 3–10; ветки оставить открытыми, активность прекратить.
+- Buyer-value формулировка: «каждое действие агента авторизовано детерминированной политикой, остановлено на лимите **до** исполнения, и подтверждено подписанным receipt'ом, который ваш аудитор проверит оффлайн, не доверяя нашему серверу».
+
+**Требуется (оператор, порядок):**
+1. Merge **PR #94** → main; убедиться в зелёном CI на merge-коммите.
+2. Merge **PR #95** → main (после зелёного CI на ветке).
+3. День 3: идентифицировать/остановить посторонний процесс на порту 8000 (PID 3469999), поднять verigate-api на **8001** за публичным доменом.
+4. После этого — Дни 4–10 по §7.
 
 ### 2026-12-01 — 20 Circle USDC получены и подтверждены on-chain; инструментарий пилота готов
 **Сделано (проверено):**
@@ -56,7 +77,7 @@ Verigate — это детерминированный, fail-closed слой а�
 
 **Слоган:** *AI proposes. Verigate decides.*
 
-## 2. Почему сейчас (рынок, проверено 01.12.2026)
+## 2. Почему сейчас (рынок, проверено 02.12.2026)
 
 | Факт | Значение | Источник |
 |---|---|---|
@@ -66,16 +87,19 @@ Verigate — это детерминированный, fail-closed слой а�
 | Budget stickiness | 89% кошельков Q2-2026 пополняются повторно в 30 дней | Chainalysis |
 | Session channels | MPP-style: предавторизация лимита, offchain стрим, onchain сеттлмент | Fireblocks (ноябрь 2026) |
 | Governance Divide | Enterprise не внедряет агентные платежи без governance-слоя | Fireblocks (ноябрь 2026) |
+| Неожиданные агентные затраты | **>75%** фин. лидеров; авто-остановка агента на лимите есть только у **17%**; агентные spend-лимиты — у 30% | Bain Agentic AI Cost Governance Survey, окт 2026 (публикация 23.11.2026, n=150) |
+| Human-review не масштабируется | 87% требуют human-review значимых действий агента; лишь 9% допускают автономность | Bain, 23.11.2026 |
+| Spend-control layer переполнен | Одноцелевые ранние тулы; инкамбенты встраивают лимиты в собственные рельсы (AWS AgentCore GA 18.08.2026; Fireblocks APS 20.05.2026; Visa TAP; AP2 → FIDO 28.04.2026) | PinkWallet market map 28.09.2026; Systems Over Signals 26.10.2026 |
 | Рынок | $3–5 трлн agentic commerce к 2030 (consumer goods) | McKinsey |
 
-**Вывод:** рельс для агентных платежей стандартен (x402, USDC, Base). Отсутствующий слой — авторизация, аудит, доказательство. Рельс может меняться (MPP, AP2) — Verigate protocol-agnostic, поэтому не привязан к судьбе одного протокола. Конкуренты строятся под рельс; Verigate — над рельсами.
+**Вывод:** рельс для агентных платежей стандартен (x402, USDC, Base). Отсутствующий слой — авторизация, аудит, доказательство. Рельс может меняться (MPP, AP2) — Verigate protocol-agnostic, поэтому не привязан к судьбе одного протокола. Конкуренты строятся под рельс; Verigate — над рельсами. Bain квантифицировал боль CFO: мониторинг объясняет перерасход постфактум; Verigate **предотвращает** его до исполнения и даёт аудируемое доказательство после. Покупаемое — не «безопасность агентов», а **контроль до исполнения и доказательство после**.
 
 ## 3. Категория и позиционирование
 
 - **Категория:** Agent Authorization Layer.
-- **Не категория:** wallet, payment protocol, firewall, LLM-guardrail.
-- **Для кого:** платформы с платящими агентами; enterprise с агентными бюджетами; разработчики агентов, которым нужен compliance-badge.
-- **Покупаемая ценность:** «Каждый платёж агента авторизован детерминированной политикой, аудируем подписанным receipt'ом, проверяется независимо».
+- **Не категория:** wallet, payment protocol, firewall, LLM-guardrail, spend-dashboard.
+- **Для кого:** платформы с платящими агентами (wedge); фин/ops-лидеры компаний с агентными бюджетами (масштаб); разработчики агентов, которым нужен compliance-badge.
+- **Покупаемая ценность:** «Каждое действие агента авторизовано детерминированной политикой, остановлено на лимите до исполнения, и подтверждено подписанным receipt'ом, который ваш аудитор проверит оффлайн, не доверяя нашему серверу».
 
 ## 4. Карта экосистемы (консолидация)
 
@@ -83,8 +107,8 @@ Verigate — это детерминированный, fail-closed слой а�
 |---|---|---|
 | verigate | Ядро | **CORE — не переписывать, наращивать** |
 | verigate-portaldot | Pack-модель | Keep |
-| OWNERA, OWNERA-Core | Treasury | Keep → «Verigate Treasury» |
-| agent-guardrail | Policy firewall, 46 тестов | Keep → free funnel |
+| OWNERA, OWNERA-Core | Treasury | Keep → «Verigate Treasury» (не развивать до первого revenue) |
+| agent-guardrail | Policy firewall, 46 тестов | Merge как policy-firewall entry point → free funnel |
 | aevum-agent-payment-gateway | Платёжный шлюз | Merge → `adapters/` |
 | AttestGuard | Trade finance | Keep → vertical pack |
 | MCP-Security-Check-for-GitHub | Скан MCP-атак | Keep → dev-security funnel |
@@ -94,7 +118,7 @@ Verigate — это детерминированный, fail-closed слой а�
 | cashmere-solana-sig-bypass | Security research | Keep archived |
 | arcium/tashi/titan/unichain/blockchain-nodes | Ноды | Keep, инфраструктура |
 | xj-scanner | Jeep ECU + агент | Keep, killer-demo |
-| Прочие вне фокуса | — | Archive до 2027 |
+| Прочие вне фокуса | — | Archive до 2027 (не delete) |
 | Контент/growth | GTM | Keep |
 | ex-ussr-kinship-research | Личное | Keep, вне бренда |
 
@@ -116,32 +140,34 @@ flowchart TD
 
 **Инварианты:** решение ≠ право на исполнение; только ALLOW минтит Authorization; authorization nonce-bound, короткоживущая, привязана к fingerprint; подмена после подписи падает на границе исполнения; replay/expiry отклоняются; BLOCK = ноль побочных эффектов; ядро protocol-agnostic.
 
-**Дозавозка (вне core):** hosted API (ключи, rate limits, tenant-изоляция), Verigate Console, Agent SDK, Session-Channel adapter, Evidence Export, крипто-агильность в `proof_profiles`.
+**Дозавозка (вне core):** hosted API (ключи, rate limits, tenant-изоляция), Verigate Console, Agent SDK, Session-Channel adapter, Evidence Export, крипто-агильность в `proof_profiles`, KMS/HSM-путь для ключей (enterprise-блокер по Grok review — приоритет до enterprise-продаж).
 
 **Инфраструктура:** PostgreSQL для hosted, Redis для rate limits, Docker готов.
 
 ## 6. Бизнес-модель
 
-- Ядро MIT; деньги — hosted Verigate: Free (self-host) → Team ~$99/мес → Scale (metered) → Enterprise (on-prem, evidence export).
-- Первый клиент: x402-сервисы на Base и agent-framework teams.
-- Первая выручка: Team-tier + консалтинг по governance.
+- Ядро MIT; деньги — hosted Verigate: Free (self-host) → Team ~$99/мес → Scale (metered, per-authorization fee) → Enterprise (on-prem, KMS, evidence export).
+- Первая выручка (параллельно): платный пилот $8–12k / 2 недели (hosted USDC rail — pricing-hypothesis, валидировать на discovery) + Team-tier + консалтинг по governance.
+- Первый клиент (discovery-пайплайн, не подтверждённые покупатели): x402-сервисы на Base и agent-wallet платформы.
 - Рост: OSS-доверие → хакатоны (packs) → контент → hosted-подписка → стандарт.
-- Moat: fail-closed семантика, offline-верификация, evidence-культура, protocol-agnostic.
+- Moat: fail-closed семантика (архитектура, не feature), offline-верификация evidence, evidence-культура и track-record, protocol-agnostic.
 
 ## 7. Roadmap — MVP за 10 дней
 
 | День | Задача | Статус |
 |---|---|---|
 | 1 | Зелёный CI на пилотной ветке | ✅ 2026-12-01 (`c7d6bbc`) |
-| 2 | Live test-USDC + on-chain подтверждение + offline-верификация receipt | 🔄 USDC получены, tooling готов; остался запуск оператором + фиксация tx |
-| 3 | Hosted API за публичным доменом | pending |
-| 4 | Tenant-изоляция + API-ключи + rate limits | pending |
+| 2 | Live test-USDC + on-chain подтверждение + offline-верификация receipt | ✅ 2026-12-01: tx `0x0f03...93f3` верифицирован (PR #94); **merge PR #94 в main — за оператором** |
+| 3 | Hosted API за публичным доменом | 🔄 порт 8001 (PR #95); оператор: остановить посторонний PID 3469999 на :8000, задеплоить |
+| 4 | Tenant-изоляция + API-ключи + rate limits | pending (каркас `api/tenancy.py`, `api/auth.py` есть) |
 | 5 | Verigate Console MVP | pending |
 | 6 | Браузерная offline-проверка Ed25519-receipt | pending |
 | 7 | Agent SDK ≤5 строк | pending |
 | 8 | Session-Channel adapter (MPP) | pending |
 | 9 | Landing + тарифы | pending |
 | 10 | Metered-биллинг (Stripe) | pending |
+
+**Merge-дисциплина:** стек PR #69–83 (wallet-governance) заморожен до закрытия Дней 3–10; PR #88 (break import cycle) — кандидат в следующую merge-очередь после hosted-MVP.
 
 После MVP: Enterprise evidence export → пилоты с 2–3 платформами → Verigate Protocol Spec.
 
@@ -150,11 +176,13 @@ flowchart TD
 | Риск | Обходной путь |
 |---|---|
 | EIP-7702 delegator блокирует tx | Второй адрес / чистая EOA (ранбук §4) |
-| «Ещё один guardrail»-восприятие | Дисциплина позиционирования |
-| Enterprise-цикл долог | Team-tier + консалтинг финансируют разработку |
+| «Ещё один guardrail»-восприятие | Дисциплина позиционирования: «предотвращение + доказательство», не мониторинг |
+| Инкамбенты строят governance внутри своих рельсов (AWS, Fireblocks, Visa/Mastercard) | Protocol-agnostic + независимая offline-верификация без вендор-lock-in; их лимиты работают только в их системах |
+| Enterprise-цикл долог | Team-tier + консалтинг + платный пилот финансируют разработку |
 | Смена платёжного рельса | Protocol-agnostic; новый adapter, не переписывание |
-| Размывание фокуса (72 репо) | Карта §4; новые идеи = pack/adapter |
+| Размывание фокуса (72 репо, 20+ открытых PR) | Карта §4; новые идеи = pack/adapter; заморозка стека 69–83; merge-очередь |
+| Local-disk ключи без KMS | KMS/HSM-путь в §5 до enterprise-продаж |
 
 ## 9. Ответ на главный вопрос
 
-*«Если Verigate станет мировым стандартом через 10 лет, что должно существовать сегодня?»* — Протокол, который нельзя «отозвать»: MIT-ядро с fail-closed семантикой, независимо проверяемые доказательства, живой track-record честно размеченных результатов, и hosted-сервис, продающий уверенность и комплаенс. Всё остальное — packs и adapters поверх.
+*«Если Verigate станет мировым стандартом через 10 лет, что должно существовать сегодня?»* — Протокол, который нельзя «отозвать»: MIT-ядро с fail-closed семантикой, независимо проверяемые доказательства, живой track-record честно размеченных результатов (живой USDC-трансфер верифицирован 2026-12-01), и hosted-сервис, продающий CFO контроль до исполнения и комплаенс после. Всё остальное — packs и adapters поверх.
