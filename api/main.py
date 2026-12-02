@@ -13,6 +13,7 @@ Endpoints:
   POST /v1/execution/consume
   POST /v1/outcomes/attest
   GET  /v1/evidence/outcome/{authorization_id}
+  GET  /v1/evidence/proof-package/{authorization_id}
   GET  /v1/execution/networks
   GET  /v1/authority/capabilities/{id}
   POST /v1/verify
@@ -1368,6 +1369,15 @@ def evidence_manifest(authorization_id: str) -> dict:
 @app.get(
     "/v1/evidence/proof-package/{authorization_id}",
     response_class=Response,
+    responses={
+        200: {
+            "content": {
+                PACKAGE_MEDIA_TYPE: {
+                    "schema": {"type": "object"},
+                }
+            }
+        }
+    },
 )
 def evidence_proof_package(authorization_id: str) -> Response:
     """Download a deterministic, self-contained ProofPackage for offline verification."""
