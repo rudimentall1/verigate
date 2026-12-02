@@ -85,7 +85,7 @@ checks
 
 ## Browser ProofPackage verifier
 
-The browser verifier in `ui/verify-package-crypto.js` and `ui/verify-package-verify.js` implements the same fail-closed authority-lifecycle verification contract using WebCrypto Ed25519. The standalone page accepts the ProofPackage JSON, issuer public key (base64), and optional trusted governance policy SHA-256 digests. Verification is performed locally in the browser; the package and supplied trust inputs are not sent to a service. The UI MUST report `VALID` only after every applicable verification stage succeeds.
+The browser verifier source in `ui/verify-package-crypto.js` and `ui/verify-package-verify.js` implements the same fail-closed authority-lifecycle verification contract using WebCrypto Ed25519. The locally generated standalone reference page accepts the ProofPackage JSON, issuer public key (base64), and optional trusted governance policy SHA-256 digests. The generated HTML page and its build script still need to be committed so the page can be reproduced from a clean checkout. Verification is performed locally in the browser; the package and supplied trust inputs are not sent to a service. The UI MUST report `VALID` only after every applicable verification stage succeeds.
 
 The issuer public key MUST still be obtained from an independent trusted channel. Matching the supplied key to the manifest is a trust-anchor check; it does not make an untrusted key trustworthy.
 
