@@ -215,3 +215,13 @@ class VaultTransitKeyProvider:
 
     def get_public_key(self, tenant_id: str) -> Ed25519PublicKey:
         return self.get_private_key(tenant_id).public_key()
+
+    def validate(self) -> None:
+        """Resolve every configured key before the API starts serving requests."""
+        tenants = (
+            tuple(self._tenant_key_names)
+            if self._tenant_key_names is not None
+            else ("default",)
+        )
+        for tenant_id in tenants:
+            self.get_private_key(tenant_id)
