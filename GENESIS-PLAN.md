@@ -10,6 +10,22 @@
 
 > Этот раздел обновляется при каждом значимом изменении. Новые записи сверху.
 
+### 2026-12-02 — ProofPackage export API merged; Evidence Export gate closed
+
+**Реализация и CI проверены:**
+- PR #115 merged в main commit `8d771dcdc82dab4901693019acd66fa525adcae8`.
+- Добавлен authenticated `GET /v1/evidence/proof-package/{authorization_id}`: строит signed manifest, формирует ProofPackage v1, проверяет пакет перед отправкой, возвращает canonical JSON attachment с `private, no-store`.
+- Missing evidence → 404; malformed/invalid signature → 422; публичного доступа к export route нет.
+- `docs/PROOF-PACKAGE-EXPORT.md` описывает скачивание и независимую проверку. В README добавлен hosted download workflow.
+- PR CI run `46875011761`: 766 Python tests, contracts, container, anna-ui — 4/4 success.
+- Post-merge main CI run `46875344729`: 766 Python tests, 69/69 Anna UI flow tests, contracts, container — 4/4 success.
+- Проверка подписи на стороне API использует ключ из собственного manifest только для self-consistency. Клиент обязан отдельно pin issuer public key; embedded key сам по себе не является trust anchor.
+
+**Статус Genesis:**
+- Evidence Export API gate закрыт; ProofPackage v1 и standalone verifier теперь связаны с hosted API.
+- Authority Proof Protocol v1 уже существует. Следующий protocol этап — независимые conformance vectors и межъязыковая проверка SDK/verifier, а не новый формат с нуля.
+- `ui/verify.html` пока проверяет подписанный receipt; полная проверка ProofPackage выполняется standalone `verigate-verify`. Браузерная проверка полного пакета остаётся отдельной задачей для CFO-facing demo.
+
 ### 2026-12-02 — Main восстановлен; аудит MVP; следующий этап — KMS и платные пилоты
 
 **SDK-регрессия закрыта (проверено):**
@@ -27,7 +43,7 @@
 
 **Результат проверки GENESIS и репозитория:**
 - PR #94 (идемпотентный реран + P1 evidence) и PR #95 (hosted API / port 8001) уже merged в `main`; старое требование ручного merge снято. Публичный deployment за доменом и фактическое состояние процесса на сервере из GitHub не подтверждены.
-- В `main` есть hosted API/auth, tenant-scoped SQLite storage, локальный tenant key provider, token-bucket rate limiter, SDK, browser verifier, session-channel adapter, proof package и Authority Proof Protocol v1.
+- В `main` есть hosted API/auth, tenant-scoped SQLite storage, локальный tenant key provider, Vault Transit issuer KMS adapter, token-bucket rate limiter, SDK, browser receipt verifier, session-channel adapter, ProofPackage v1 + authenticated download endpoint + standalone verifier и Authority Proof Protocol v1.
 - Ограничения: tenant storage пока SQLite file-per-tenant; rate limiter in-process и выключен без конфигурации; `ui/console.html` — payment-check console, не полноценная SaaS admin console; Stripe usage reporter — интерфейс/адаптерный контракт без подтверждённого production Stripe lifecycle.
 - Session-channel adapter ограничивает и фиксирует stream, но сам не перемещает средства: on-chain settlement передан callback вызывающей системе.
 - `core/proof_package.py`, standalone `verigate-verify` и `docs/verigate-authority-proof-v1.md` уже существуют. Следующий шаг — связать экспорт в клиентский workflow и усилить conformance vectors, а не создавать формат с нуля.
@@ -176,7 +192,7 @@ flowchart TD
 
 **Уже реализовано в репозитории:** hosted API/auth; tenant-scoped SQLite storage и локальный tenant key directory; базовый token-bucket rate limiter; Agent SDK; browser offline verifier; payment-check console; Session-Channel adapter; proof package + standalone verifier; Authority Proof Protocol v1.
 
-**Дозавозка до hosted SaaS:** PostgreSQL + migrations; Redis/distributed rate limits; организации/users/RBAC/SSO; полноценная admin console; production billing provider/webhooks; KMS/HSM deployment and rotation drills; operational SLO/backup/incident support. Vault Transit issuer adapter merged в main; governance key остаётся локальным, live Vault/HSM deployment и rotation drill не выполнены.
+**Дозавозка до hosted SaaS:** PostgreSQL + migrations; Redis/distributed rate limits; организации/users/RBAC/SSO; полноценная admin console; production billing provider/webhooks; KMS/HSM deployment and rotation drills; operational SLO/backup/incident support. Vault Transit issuer adapter и authenticated ProofPackage export endpoint merged в main; governance key остаётся локальным, live Vault/HSM deployment и rotation drill не выполнены.
 
 ## 6. Бизнес-модель
 
@@ -195,7 +211,7 @@ flowchart TD
 | 3 | Hosted API за публичным доменом | 🟡 API code/port 8001 merged via PR #95; public DNS/TLS/deployment/health on server not independently verified |
 | 4 | Tenant-изоляция + API-ключи + rate limits | 🟡 Basic: tenant API keys + per-tenant SQLite + in-process token bucket; no PostgreSQL/Redis/distributed limits yet |
 | 5 | Verigate Console MVP | 🟡 Basic payment-check UI only; no full organization/user/policy/key admin console |
-| 6 | Браузерная offline-проверка Ed25519-receipt | ✅ `ui/verify.html` + WebCrypto verifier; browser automation coverage remains limited |
+| 6 | Offline verification | 🟡 `ui/verify.html` verifies signed receipts; full ProofPackage is verified by standalone CLI; hosted ProofPackage download is now in main; browser full-package verification remains pending |
 | 7 | Agent SDK ≤5 строк | ✅ SDK in main; PR #112 fixed fixture; six SDK tests pass in 763-test main suite and post-merge CI is green |
 | 8 | Session-Channel adapter (MPP) | 🟡 Implemented with bounded streaming/tests; on-chain settlement remains caller callback, not a Verigate funds transfer |
 | 9 | Landing + тарифы | 🟡 Static landing/pricing exists; SDK snippet now matches the real callable SDK; no validated sales/contact workflow yet |
@@ -203,7 +219,7 @@ flowchart TD
 
 **Merge-дисциплина:** стек PR #69–83 (wallet-governance) заморожен до закрытия Дней 3–10; PR #88 (break import cycle) — кандидат в следующую merge-очередь после hosted-MVP. Дополнительно действует обязательный merge gate из checkpoint выше: ни один PR не вливается с красным или pending `test` job; после каждого merge-каскада проверяется актуальный `main` tip.
 
-Следующий этап: (1) live Vault Transit integration + key-rotation/recovery drill для issuer key; (2) клиентский Evidence Export flow поверх существующего ProofPackage/Authority Proof v1; (3) conformance vectors + stable SDK integration guide; (4) 2–3 paid design-partner pilots по x402/agent-wallet pipeline. Отдельно: перенести governance signing в KMS; HSM, PostgreSQL/Redis, SSO и Stripe остаются отдельными enterprise/SaaS gates.
+Следующий этап: (1) live Vault Transit integration + key-rotation/recovery drill для issuer key; (2) protocol conformance vectors и cross-language verifier/SDK tests для существующего Authority Proof v1; (3) browser ProofPackage verification для CFO demo; (4) 2–3 paid design-partner pilots по x402/agent-wallet pipeline. Отдельно: перенести governance signing в KMS; HSM, PostgreSQL/Redis, SSO и Stripe остаются отдельными enterprise/SaaS gates.
 
 ## 8. Риски и обходные пути
 
