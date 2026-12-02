@@ -1,9 +1,14 @@
-# Browser ProofPackage verification (ui/verify-package.html) — work in progress
+# Browser ProofPackage verification
 
-This branch implements CFO-facing verification for GENESIS Day 3–4: a browser
-page that fully verifies a `verigate-proof-package-v1` with the
-`verigate-authority-proof-v1` authority-lifecycle profile, entirely offline via
-WebCrypto Ed25519, mirroring the standalone `verigate-verify` CLI contract.
+The feature branch contains the browser-side verification pipeline for a complete
+`verigate-proof-package-v1` authority-lifecycle package. It uses WebCrypto Ed25519,
+mirrors the standalone verifier contract and fails closed.
 
-Status: in progress. Do not merge until the page, docs and tests land in this
-same branch and all four CI jobs pass on the branch head.
+**Reference vector verified locally on 2026-12-02:** `VALID`, 17/17 checks PASS.
+The governance result is `governance_policy_pinned = NOT PINNED`; the embedded
+quorum is cryptographically valid, but no independently trusted governance
+digest was supplied.
+
+Base64 decoder regression tests: **8/8 PASS** (user-run). The generated
+standalone HTML and build script, browser negative tests, and final-head CI
+remain required before merge. See [BROWSER-VERIFY-PACKAGE.md](BROWSER-VERIFY-PACKAGE.md).
