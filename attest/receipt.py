@@ -15,7 +15,9 @@ from dataclasses import dataclass
 from typing import Any
 
 from cryptography.exceptions import InvalidSignature
-from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey, Ed25519PublicKey
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
+
+from attest.key_provider import SigningKey
 
 from core.models import ActionIntent, GuardrailDecision, Decision
 from core.effective_authority import verify_effective_action
@@ -36,7 +38,7 @@ def action_digest(action: dict[str, Any]) -> str:
     return hashlib.sha256(_canonical(action)).hexdigest()
 
 
-def _sign(payload: dict[str, Any], private_key: Ed25519PrivateKey) -> str:
+def _sign(payload: dict[str, Any], private_key: SigningKey) -> str:
     return base64.b64encode(private_key.sign(_canonical(payload))).decode("ascii")
 
 
