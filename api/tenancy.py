@@ -1,14 +1,11 @@
 """Per-request tenant resolution and issuer key loading.
 
-Backward compatible by default: without VERIGATE_TENANT_KEY_DIR set, every
-call resolves exactly the way api/main.py always has -- one global issuer
-key file, tenant header ignored. Setting VERIGATE_TENANT_KEY_DIR switches
-every issuer key load in the API to a per-tenant keypair on disk under that
-directory (see attest.key_provider.TenantKeyDirectoryProvider), selected by
-the X-Verigate-Tenant request header.
+The default deployment remains single-tenant and uses the original local
+issuer key files. Hosted deployments may select per-tenant local key
+directories or Vault Transit Ed25519 keys. Tenant identity is resolved from
+the authenticated request and used for both issuer keys and SQLite storage.
 
-The governance key is deliberately out of scope here: it is a single shared
-authority across all tenants by design, not per-tenant.
+The governance key remains a separate shared trust domain.
 """
 from __future__ import annotations
 
@@ -18,16 +15,13 @@ from contextvars import ContextVar
 from pathlib import Path
 from typing import Any
 
-from cryptography.hazmat.primitives.asymmetric.ed25519 import (
-    Ed25519PrivateKey,
-    Ed25519PublicKey,
-)
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
 from fastapi import Request
 from starlette.middleware.base import BaseHTTPMiddleware
 
 from attest.key_provider import IssuerKeyProvider, TenantKeyDirectoryProvider
-from attest.vault_transit import VaultTransitKeyProvider
 from attest.keys import load_private_key, load_public_key
+from attest.vault_transit import VaultTransitKeyProvider
 from core.storage import Storage
 
 TENANT_HEADER = "x-verigate-tenant"
@@ -43,7 +37,11 @@ def validate_tenant_id(tenant_id: str) -> None:
 
 
 def tenant_key_mode() -> bool:
-    return bool(os.environ.get("VERIGATE_TENANT_KEY_DIR"))
+    """Require tenant-scoped API credentials when tenant keys are configured."""
+    return bool(
+        os.environ.get("VERIGATE_TENANT_KEY_DIR")
+        or os.environ.get("VERIGATE_TENANT_VAULT_KEYS")
+    )
 
 
 def _passphrase() -> bytes | None:
@@ -51,18 +49,89 @@ def _passphrase() -> bytes | None:
     return raw.encode("utf-8") if raw else None
 
 
-def _provider() -> TenantKeyDirectoryProvider | None:
-    """Multi-tenant mode is off unless VERIGATE_TENANT_KEY_DIR is set."""
+def _provider() -> IssuerKeyProvider | None:
+    """Select the configured issuer provider; never fall back after remote setup."""
     global _provider_cache
+
+    vault_address = os.environ.get("VERIGATE_VAULT_ADDR")
+    vault_token = os.environ.get("VERIGATE_VAULT_TOKEN")
+    vault_default_key = os.environ.get("VERIGATE_VAULT_ISSUER_KEY")
+    vault_tenant_keys_raw = os.environ.get("VERIGATE_TENANT_VAULT_KEYS")
+    vault_enabled = any((vault_address, vault_token, vault_default_key, vault_tenant_keys_raw))
+
+    if vault_enabled:
+        if not vault_address or not vault_token:
+            raise RuntimeError(
+                "VERIGATE_VAULT_ADDR and VERIGATE_VAULT_TOKEN are required for Vault Transit"
+            )
+        tenant_key_names = None
+        if vault_tenant_keys_raw:
+            try:
+                tenant_key_names = json.loads(vault_tenant_keys_raw)
+            except json.JSONDecodeError as exc:
+                raise RuntimeError("VERIGATE_TENANT_VAULT_KEYS must be valid JSON") from exc
+            if not isinstance(tenant_key_names, dict) or not tenant_key_names:
+                raise RuntimeError("VERIGATE_TENANT_VAULT_KEYS must be a non-empty JSON object")
+        elif not vault_default_key:
+            raise RuntimeError(
+                "VERIGATE_VAULT_ISSUER_KEY is required for single-tenant Vault mode"
+            )
+
+        raw_version = os.environ.get("VERIGATE_VAULT_KEY_VERSION", "").strip()
+        try:
+            key_version = int(raw_version) if raw_version else None
+        except ValueError as exc:
+            raise RuntimeError("VERIGATE_VAULT_KEY_VERSION must be a positive integer") from exc
+        raw_timeout = os.environ.get("VERIGATE_VAULT_TIMEOUT_SECONDS", "5").strip()
+        try:
+            timeout = float(raw_timeout)
+        except ValueError as exc:
+            raise RuntimeError("VERIGATE_VAULT_TIMEOUT_SECONDS must be numeric") from exc
+        mount_path = os.environ.get("VERIGATE_VAULT_TRANSIT_MOUNT", "transit")
+
+        cache_key = (
+            "vault",
+            vault_address,
+            vault_token,
+            json.dumps(tenant_key_names, sort_keys=True) if tenant_key_names is not None else None,
+            vault_default_key,
+            mount_path,
+            key_version,
+            timeout,
+        )
+        if _provider_cache is None or _provider_cache[0] != cache_key:
+            _provider_cache = (
+                cache_key,
+                VaultTransitKeyProvider(
+                    address=vault_address,
+                    token=vault_token,
+                    tenant_key_names=tenant_key_names,
+                    default_key_name=vault_default_key,
+                    mount_path=mount_path,
+                    key_version=key_version,
+                    timeout=timeout,
+                ),
+            )
+        return _provider_cache[1]
+
     base_dir = os.environ.get("VERIGATE_TENANT_KEY_DIR")
     if not base_dir:
         return None
-    if _provider_cache is None or _provider_cache[0] != base_dir:
+    cache_key = ("local-directory", base_dir, _passphrase())
+    if _provider_cache is None or _provider_cache[0] != cache_key:
         _provider_cache = (
-            base_dir,
-            TenantKeyDirectoryProvider(base_dir=base_dir, encryption_passphrase=_passphrase()),
+            cache_key,
+            TenantKeyDirectoryProvider(
+                base_dir=base_dir,
+                encryption_passphrase=_passphrase(),
+            ),
         )
     return _provider_cache[1]
+
+
+def issuer_key_provider_configured() -> bool:
+    """True when issuer signing is delegated to a configured provider."""
+    return _provider() is not None
 
 
 def current_tenant_id() -> str:
@@ -70,9 +139,7 @@ def current_tenant_id() -> str:
 
 
 class TenantMiddleware(BaseHTTPMiddleware):
-    """Reads X-Verigate-Tenant and exposes it via current_tenant_id() for
-    the duration of the request. Harmless when multi-tenant mode is off:
-    nothing reads the resolved tenant id in that case."""
+    """Expose the authenticated tenant id through current_tenant_id()."""
 
     async def dispatch(self, request: Request, call_next):
         tenant_id = request.headers.get(TENANT_HEADER, DEFAULT_TENANT).strip() or DEFAULT_TENANT
@@ -80,6 +147,7 @@ class TenantMiddleware(BaseHTTPMiddleware):
             validate_tenant_id(tenant_id)
         except ValueError:
             from fastapi.responses import JSONResponse
+
             return JSONResponse({"detail": "invalid tenant"}, status_code=401)
         token = _current_tenant.set(tenant_id)
         try:
@@ -88,15 +156,8 @@ class TenantMiddleware(BaseHTTPMiddleware):
             _current_tenant.reset(token)
 
 
-def issuer_private_key(
-    private_key_path: str, tenant_id: str | None = None
-) -> Any:
-    """Load the issuer signing handle for the given (or current-request) tenant.
-
-    The handle may perform signing remotely; private key bytes never need to
-    enter the Verigate process. With no provider configured, the legacy local
-    key-file behavior is unchanged.
-    """
+def issuer_private_key(private_key_path: str, tenant_id: str | None = None) -> Any:
+    """Return a signing handle; a remote provider never exposes private bytes."""
     provider = _provider()
     if provider is None:
         return load_private_key(private_key_path)
