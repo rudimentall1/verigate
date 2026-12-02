@@ -12,7 +12,9 @@ from typing import Any
 
 from cryptography.exceptions import InvalidSignature
 from cryptography.hazmat.primitives import serialization
-from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey, Ed25519PublicKey
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
+
+from attest.key_provider import SigningKey
 
 from core.proof_engine import canonical, digest
 from core.proof_protocol import build_authority_assertions, assertion_set_digest
@@ -69,7 +71,7 @@ def _manifest_payload(graph: dict[str, Any], proof_profile: str = "integrity") -
 
 def build_manifest(
     graph: dict[str, Any],
-    private_key: Ed25519PrivateKey,
+    private_key: SigningKey,
     proof_profile: str = "integrity",
 ) -> dict[str, Any]:
     payload = _manifest_payload(graph, proof_profile)

@@ -6,8 +6,8 @@ import hashlib
 import json
 
 from cryptography.exceptions import InvalidSignature
+from attest.key_provider import SigningKey
 from cryptography.hazmat.primitives.asymmetric.ed25519 import (
-    Ed25519PrivateKey,
     Ed25519PublicKey,
 )
 
@@ -24,7 +24,7 @@ def _canonical(payload: dict) -> bytes:
 def sign_action_intent(
     action: ActionIntent,
     identity_id: str,
-    private_key: Ed25519PrivateKey,
+    private_key: SigningKey,
 ) -> str:
     payload = {
         "identity_id": identity_id,

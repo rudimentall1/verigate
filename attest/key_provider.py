@@ -32,7 +32,7 @@ from typing import Protocol
 
 from cryptography.fernet import Fernet, InvalidToken
 from cryptography.hazmat.primitives import hashes, serialization
-from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey, Ed25519PublicKey
 from cryptography.hazmat.primitives.kdf.pbkdf2 import PBKDF2HMAC
 
 from attest.keys import generate_keypair, load_private_key, load_public_key
@@ -41,10 +41,20 @@ _PBKDF2_ITERATIONS = 200_000
 _TENANT_SALT_PREFIX = b"verigate-tenant-key-v1:"
 
 
-class IssuerKeyProvider(Protocol):
-    """Resolves the Ed25519 issuer private key for a given tenant."""
+class SigningKey(Protocol):
+    """Ed25519 signing handle; implementations may keep private material remote."""
 
-    def get_private_key(self, tenant_id: str) -> Ed25519PrivateKey: ...
+    def sign(self, data: bytes) -> bytes: ...
+
+    def public_key(self) -> Ed25519PublicKey: ...
+
+
+class IssuerKeyProvider(Protocol):
+    """Resolves a signing handle and verification key for a given tenant."""
+
+    def get_private_key(self, tenant_id: str) -> SigningKey: ...
+
+    def get_public_key(self, tenant_id: str) -> Ed25519PublicKey: ...
 
 
 def _validate_tenant_id(tenant_id: str) -> None:
@@ -73,6 +83,10 @@ class LocalFileKeyProvider:
 
     def get_private_key(self, tenant_id: str) -> Ed25519PrivateKey:
         return load_private_key(self.private_key_path)
+
+    def get_public_key(self, tenant_id: str) -> Ed25519PublicKey:
+        public_path = Path(self.private_key_path).with_suffix(".pub")
+        return load_public_key(public_path)
 
 
 @dataclass

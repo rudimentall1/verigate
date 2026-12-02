@@ -49,6 +49,7 @@ from api.tenancy import (
     TenantScopedStorage,
     issuer_private_key,
     issuer_public_key,
+    issuer_key_provider_configured,
     tenant_key_mode,
 )
 from attest.keys import generate_keypair, load_private_key, load_public_key
@@ -271,7 +272,7 @@ def _load_outcome_attestors() -> None:
 @app.on_event("startup")
 def _startup() -> None:
     global _policy, _storage, _engine, _governance_policy
-    if not Path(PRIVATE_KEY_PATH).exists():
+    if not issuer_key_provider_configured() and not Path(PRIVATE_KEY_PATH).exists():
         generate_keypair(PRIVATE_KEY_PATH, PUBLIC_KEY_PATH)
     if not Path(GOVERNANCE_PRIVATE_KEY_PATH).exists():
         generate_keypair(

@@ -46,13 +46,14 @@ footer{color:#777;font-size:.85rem;border-top:1px solid #eee;margin-top:2rem}
   </table>
 
   <h2>Five-line integration</h2>
-  <pre style="background:#111;color:#eee;padding:.8rem;border-radius:.4rem;overflow:auto"><code>from verigate_sdk import VerigateGuard
-guard = VerigateGuard(api_base=API_BASE, api_key=API_KEY, agent_id="my-agent")
-ok, result = guard.pay(payee=PAYEE, amount=0.01, network="base-sepolia")
-if not ok:
-    raise SystemExit("blocked by policy — no side effect")</code></pre>
+  <pre style="background:#111;color:#eee;padding:.8rem;border-radius:.4rem;overflow:auto"><code>from integrations.verigate_sdk import guard
+g = guard(agent_id="paybot", capability_id="cap-usdc", base_url=API_BASE, api_key=API_KEY)
+if not g("usdc.transfer", "usdc:base", "invoice #42", constraints={"max_amount_usdc": "5"}):
+    raise RuntimeError("blocked by policy — no side effect")
+execute_the_exact_authorized_transfer(...)</code></pre>
+  <p>The SDK authorizes and consumes the exact action; your executor performs the side effect and must not change its destination or amount.</p>
 
-  <h2>Pricing</h2>
+  <h2>Indicative pricing</h2>
   <div class="grid tier">
     <div class="card">
       <h3>Self-hosted</h3>
@@ -63,25 +64,25 @@ if not ok:
     <div class="card">
       <h3>Team</h3>
       <div class="price">$99<span style="font-size:.9rem">/mo</span></div>
-      <em>Hosted issuer, API keys, tenant isolation, rate limits, console.</em>
+      <em>Hosted issuer, API keys, tenant isolation, rate limits, basic payment-check console.</em>
       <p>For teams shipping paying agents to production.</p>
     </div>
     <div class="card">
       <h3>Scale</h3>
       <div class="price">Metered</div>
       <em>Per-authorization pricing at volume.</em>
-      <p>Session channels, evidence export, priority support.</p>
+      <p>Session channels and portable evidence export; support scope agreed per pilot.</p>
     </div>
     <div class="card">
       <h3>Enterprise</h3>
       <div class="price">Custom</div>
-      <em>On-prem, KMS/HSM key custody, SSO, audit exports.</em>
+      <em>Custom deployment, remote KMS signing, portable audit evidence; HSM and SSO are deployment-specific integration work.</em>
       <p>Your auditors verify everything themselves. That's the point.</p>
     </div>
   </div>
 
   <h2>Track record</h2>
-  <p>Live end-to-end USDC transfer on Base Sepolia through the full Verigate cycle — policy → ALLOW → one-time authorization → nonce consumed → broadcast — with the transaction hash published and the receipt verifiable offline. Failures are labeled as failures. <a href="https://github.com/rudimentall1/verigate">See for yourself →</a></p>
+  <p>Live end-to-end USDC testnet transfer on Base Sepolia through the full Verigate cycle — policy → ALLOW → one-time authorization → nonce consumed → broadcast — with the transaction hash published and the receipt verifiable offline. Failures are labeled as failures. <a href="https://github.com/rudimentall1/verigate">See for yourself →</a></p>
 </section>
 
 <footer>

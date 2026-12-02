@@ -11,7 +11,7 @@ import base64
 import json
 from dataclasses import dataclass
 
-from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+from attest.key_provider import SigningKey
 
 from core.models import GuardrailDecision
 
@@ -37,7 +37,7 @@ class SignedAttestation:
         }
 
 
-def sign_decision(decision: GuardrailDecision, private_key: Ed25519PrivateKey) -> SignedAttestation:
+def sign_decision(decision: GuardrailDecision, private_key: SigningKey) -> SignedAttestation:
     payload_bytes = canonical_payload(decision)
     signature = private_key.sign(payload_bytes)
     return SignedAttestation(

@@ -10,20 +10,37 @@
 
 > Этот раздел обновляется при каждом значимом изменении. Новые записи сверху.
 
-### 2026-12-02 — Исправление SDK test fixture и обязательный merge gate
+### 2026-12-02 — Main восстановлен; аудит MVP; следующий этап — KMS и платные пилоты
 
-**Наблюдение (проверено по GitHub Actions):**
-- Main tip `d2068a14dda366d2fe6ab498134ed438fbba1223` после PR #99 имеет красный `test` job: 6 из 753 тестов `test_verigate_sdk` падали с `AttributeError: _identity` до assertions. `contracts`, `anna-ui` и `container` прошли.
-- Причина: тестовый fixture создавал `VerigateGuard` через `__new__`, но не инициализировал `_key` и `_identity`, которые production `__call__` использует для подписи `ActionIntent`.
-- Issue #111 содержит полный исправленный исходник. Он создаёт реальный in-memory Ed25519 key и identity через production `public_identity()`; HTTP client остаётся stub. Дополнительно проверяется совпадение `identity_id` запроса с identity подписанта.
-- Исправление закоммичено в `fix/sdk-guard-test-init`: `996cb7371ad7c023ea2ec90138ffac9efff00cf3`. PR #112 открыт в `main`. На момент записи CI PR ещё выполняется; локальный запуск `python -m unittest tests.test_verigate_sdk` в среде GitHub-коннектора недоступен и не заявляется как выполненный.
+**SDK-регрессия закрыта (проверено):**
+- Main HEAD: `39bc13a0621158331a4029b4a578eb179c935c1a`.
+- PR #112 исправил fixture в `tests/test_verigate_sdk.py`: реальный in-memory Ed25519 key + production `public_identity()`, HTTP client остаётся stub. Issue #111 закрыт слиянием.
+- CI после merge: run `46871843695`, все 4 jobs зелёные (`test`, `contracts`, `container`, `anna-ui`). Python suite на main — 753/753; шесть SDK-тестов проходят.
+- Локальная команда `python -m unittest tests.test_verigate_sdk` в GitHub-коннекторе не выполнялась: локального checkout/терминала в этом контуре нет. Не подменять локальный результат GitHub Actions.
 
-**Правило merge-дисциплины (обязательно для всех веток и PR):**
+**Merge-дисциплина (обязательное правило):**
 - Не вливать PR, если его `test` job не завершился `success` на точном HEAD PR.
 - Перед merge проверить все обязательные jobs и отсутствие ожидающих проверок; зелёный статус старого коммита не засчитывается.
 - После каждого merge и после каждого каскада merge-операций повторно проверить CI на актуальном `main` HEAD. Если `test` красный или pending — остановить дальнейшие merge.
 - CI-flake не считать зелёным и не маскировать как инфраструктурную проблему: rerun, установить причину, получить успешный результат на точном HEAD.
 - Merge gate — часть fail-closed продукта и его продаваемого evidence/track record.
+
+**Результат проверки GENESIS и репозитория:**
+- PR #94 (идемпотентный реран + P1 evidence) и PR #95 (hosted API / port 8001) уже merged в `main`; старое требование ручного merge снято. Публичный deployment за доменом и фактическое состояние процесса на сервере из GitHub не подтверждены.
+- В `main` есть hosted API/auth, tenant-scoped SQLite storage, локальный tenant key provider, token-bucket rate limiter, SDK, browser verifier, session-channel adapter, proof package и Authority Proof Protocol v1.
+- Ограничения: tenant storage пока SQLite file-per-tenant; rate limiter in-process и выключен без конфигурации; `ui/console.html` — payment-check console, не полноценная SaaS admin console; Stripe usage reporter — интерфейс/адаптерный контракт без подтверждённого production Stripe lifecycle.
+- Session-channel adapter ограничивает и фиксирует stream, но сам не перемещает средства: on-chain settlement передан callback вызывающей системе.
+- `core/proof_package.py`, standalone `verigate-verify` и `docs/verigate-authority-proof-v1.md` уже существуют. Следующий шаг — связать экспорт в клиентский workflow и усилить conformance vectors, а не создавать формат с нуля.
+
+**Следующий коммерческий блок — Vault Transit KMS:**
+- В работе ветка `feature/vault-transit-issuer-keys`: удалённая Ed25519-подпись через Vault Transit, tenant→key mapping, pinning версии ключа, startup validation, fail-closed без fallback на локальный файл, тесты и runbook.
+- Это software KMS integration только для issuer signing key. Governance key пока остаётся на локальном key path. Физический HSM не считается поддержанным или проверенным автоматически; это зависит от HSM/managed-key конфигурации Vault и отдельной проверки.
+- На момент записи ветка не merged; live Vault/HSM instance и production credentials не предоставлены. Merge только после зелёных всех обязательных jobs на точном HEAD.
+
+**Решение по готовности:**
+- Protocol/USDC pilot core и offline proof MVP готовы к ограниченным design-partner пилотам после подтверждения публичного hosted deployment и KMS-пути клиента.
+- Полноценный self-service SaaS ещё не готов: PostgreSQL/Redis, RBAC/SSO, полноценная admin console, реальный Stripe billing lifecycle, live KMS/HSM deployment и support/SLO остаются отдельными работами.
+- Прайс $8–12k за двухнедельный pilot остаётся гипотезой для discovery, не подтверждённой выручкой или подписанным заказом.
 
 ### 2026-12-02 — P1 закрыт (живой USDC-трансфер верифицирован); рыночная боль подтверждена Bain; оператор подтвердил консенсус
 
@@ -31,20 +48,20 @@
 - Второй live-прогон пилота закрыл P1: tx `0x0f031c5263bcfed6eaab7c109bf250ab28a1ceb47c41c50d6ccaf6ec36d793f3` (Base Sepolia, блок 66095921, success, 120+ подтверждений на момент проверки 2026-12-01, авторизованный calldata — точное совпадение). SUBMITTED-receipt с реальным tx hash; evidence-пара Run 1 (честный FAILED-note) / Run 2 (SUBMITTED) зафиксирована в PR #94 вместе с фикс-ом идемпотентного рерана пилота.
 - Рынок: **Bain Agentic AI Cost Governance Survey** (октябрь 2026, n=150; публикация 23.11.2026): >75% фин. лидеров — неожиданные агентные затраты; только **17%** могут автоматически остановить агента на лимите; 30% имеют агентные spend-лимиты; 87% требуют human-review значимых действий агента. Позиционирование доформулировано: продаём **«предотвращение до исполнения + независимо проверяемое доказательство»**, а не «мониторинг расходов» (dashboard объясняет перерасход постфактум — Bain; Verigate предотвращает его до исполнения).
 - Конкурентный ландшафт: spend-control/policy layer переполнен одноцелевыми ранними тулами (PinkWallet market map, 28.09.2026); инкамбенты встраивают лимиты в собственные рельсы (AWS AgentCore Payments GA 18.08.2026; Fireblocks Agentic Payments Suite 20.05.2026; Visa TAP; AP2 → FIDO Alliance 28.04.2026) — но привязанные к своим кошелькам/системам. Окно для независимого protocol-agnostic control-слоя оценено в 12–18 месяцев (**оценка, не факт**).
-- CI на main зелёный (прогоны 2026-12-01 на `a344ff2` и предшествующих; суммарно 435 прогонов).
-- Стратегический аудит репозитория (2026-12-02): ядро `core/`, `enforcement/`, `api/` изучены; вывод — **ядро зрелое, переписывать нечего**; главные риски — merge-дисциплина (PR #94/#95 не в main) и local-disk ключи без KMS (enterprise-блокер, в roadmap).
+- CI на main восстановлен после SDK fixture regression: main HEAD `39bc13a`; post-merge run `46871843695`, 4/4 jobs success (2026-12-02).
+- Аудит коммерческой готовности (2026-12-02): ядро сохраняем; PR #94/#95 уже в main. Основные оставшиеся блокеры — публичный deployment не подтверждён, hosted storage пока SQLite, rate limits не распределены, нет полного SaaS RBAC/admin console/Stripe lifecycle, KMS/HSM deployment ещё не подтверждён.
 
 **Консенсус решений (подтверждён оператором 2026-12-02):**
 - Ядро не переписывать, продолжать упаковку. Оператор подтвердил стратегию в целом.
-- PR #94 (идемпотентный реран + P1-closed evidence) и PR #95 (hosted API на порту 8001) — **merge в main руками оператора, первоочередно**; ИИ-коннектор merge не выполняет.
+- PR #94 и PR #95 уже merged в main; их дальнейший merge не требуется. Проверить deployment PR #95 на сервере отдельно.
 - Стек PR #69–83 (wallet-governance, 11 цепных черновиков) — **заморожен до hosted-MVP**: не вливать и не развивать до закрытия Дней 3–10; ветки оставить открытыми, активность прекратить.
 - Buyer-value формулировка: «каждое действие агента авторизовано детерминированной политикой, остановлено на лимите **до** исполнения, и подтверждено подписанным receipt'ом, который ваш аудитор проверит оффлайн, не доверяя нашему серверу».
 
 **Требуется (оператор, порядок):**
-1. Merge **PR #94** → main; убедиться в зелёном CI на merge-коммите.
-2. Merge **PR #95** → main (после зелёного CI на ветке).
-3. День 3: идентифицировать/остановить посторонний процесс на порту 8000 (PID 3469999), поднять verigate-api на **8001** за публичным доменом.
-4. После этого — Дни 4–10 по §7.
+1. Проверить на сервере, что hosted API из PR #95 действительно слушает порт **8001**, доступен за публичным доменом и имеет рабочие TLS/auth/health checks. Исторический PID 3469999 на :8000 требует повторной проверки; не завершать процесс без идентификации владельца.
+2. Для первого клиента согласовать pilot scope, supported adapter, trusted issuer key distribution, тестовую среду и способ оплаты.
+3. Для KMS-пилота предоставить/развернуть Vault Transit и выдать runtime token с минимальными ACL; не передавать токен в Git.
+4. Продолжить §7: закрыть SaaS-операционные пробелы, Evidence Export workflow и protocol conformance.
 
 ### 2026-12-01 — 20 Circle USDC получены и подтверждены on-chain; инструментарий пилота готов
 **Сделано (проверено):**
@@ -155,9 +172,9 @@ flowchart TD
 
 **Инварианты:** решение ≠ право на исполнение; только ALLOW минтит Authorization; authorization nonce-bound, короткоживущая, привязана к fingerprint; подмена после подписи падает на границе исполнения; replay/expiry отклоняются; BLOCK = ноль побочных эффектов; ядро protocol-agnostic.
 
-**Дозавозка (вне core):** hosted API (ключи, rate limits, tenant-изоляция), Verigate Console, Agent SDK, Session-Channel adapter, Evidence Export, крипто-агильность в `proof_profiles`, KMS/HSM-путь для ключей (enterprise-блокер по Grok review — приоритет до enterprise-продаж).
+**Уже реализовано в репозитории:** hosted API/auth; tenant-scoped SQLite storage и локальный tenant key directory; базовый token-bucket rate limiter; Agent SDK; browser offline verifier; payment-check console; Session-Channel adapter; proof package + standalone verifier; Authority Proof Protocol v1.
 
-**Инфраструктура:** PostgreSQL для hosted, Redis для rate limits, Docker готов.
+**Дозавозка до hosted SaaS:** PostgreSQL + migrations; Redis/distributed rate limits; организации/users/RBAC/SSO; полноценная admin console; production billing provider/webhooks; KMS/HSM deployment and rotation drills; operational SLO/backup/incident support. Vault Transit adapter разрабатывается в `feature/vault-transit-issuer-keys` и пока не является частью main.
 
 ## 6. Бизнес-модель
 
@@ -172,19 +189,19 @@ flowchart TD
 | День | Задача | Статус |
 |---|---|---|
 | 1 | Зелёный CI на пилотной ветке | ✅ 2026-12-01 (`c7d6bbc`) |
-| 2 | Live test-USDC + on-chain подтверждение + offline-верификация receipt | ✅ 2026-12-01: tx `0x0f03...93f3` верифицирован (PR #94); **merge PR #94 в main — за оператором** |
-| 3 | Hosted API за публичным доменом | 🔄 порт 8001 (PR #95); оператор: остановить посторонний PID 3469999 на :8000, задеплоить |
-| 4 | Tenant-изоляция + API-ключи + rate limits | pending (каркас `api/tenancy.py`, `api/auth.py` есть) |
-| 5 | Verigate Console MVP | pending |
-| 6 | Браузерная offline-проверка Ed25519-receipt | pending |
-| 7 | Agent SDK ≤5 строк | 🔄 Реализация в main через PR #99; test fixture регрессия исправляется в PR #112, acceptance — только после зелёного CI на точном PR HEAD и main tip |
-| 8 | Session-Channel adapter (MPP) | pending |
-| 9 | Landing + тарифы | pending |
-| 10 | Metered-биллинг (Stripe) | pending |
+| 2 | Live test-USDC + on-chain подтверждение + offline-верификация receipt | ✅ 2026-12-01: tx `0x0f03...93f3` верифицирован; PR #94 merged |
+| 3 | Hosted API за публичным доменом | 🟡 API code/port 8001 merged via PR #95; public DNS/TLS/deployment/health on server not independently verified |
+| 4 | Tenant-изоляция + API-ключи + rate limits | 🟡 Basic: tenant API keys + per-tenant SQLite + in-process token bucket; no PostgreSQL/Redis/distributed limits yet |
+| 5 | Verigate Console MVP | 🟡 Basic payment-check UI only; no full organization/user/policy/key admin console |
+| 6 | Браузерная offline-проверка Ed25519-receipt | ✅ `ui/verify.html` + WebCrypto verifier; browser automation coverage remains limited |
+| 7 | Agent SDK ≤5 строк | ✅ SDK in main; PR #112 fixed fixture; six SDK tests pass in 753-test main suite and post-merge CI is green |
+| 8 | Session-Channel adapter (MPP) | 🟡 Implemented with bounded streaming/tests; on-chain settlement remains caller callback, not a Verigate funds transfer |
+| 9 | Landing + тарифы | 🟡 Static landing/pricing exists; current SDK snippet corrected in KMS feature branch; no validated sales/contact workflow yet |
+| 10 | Metered-биллинг (Stripe) | 🔴 Usage reporter contract only; no verified Stripe checkout/subscription/webhook/invoice lifecycle |
 
 **Merge-дисциплина:** стек PR #69–83 (wallet-governance) заморожен до закрытия Дней 3–10; PR #88 (break import cycle) — кандидат в следующую merge-очередь после hosted-MVP. Дополнительно действует обязательный merge gate из checkpoint выше: ни один PR не вливается с красным или pending `test` job; после каждого merge-каскада проверяется актуальный `main` tip.
 
-После MVP: Enterprise evidence export → пилоты с 2–3 платформами → Verigate Protocol Spec.
+Следующий этап: (1) Vault Transit KMS adapter + live integration/rotation drill; (2) клиентский Evidence Export flow поверх существующего ProofPackage/Authority Proof v1; (3) conformance vectors + stable SDK integration guide; (4) 2–3 paid design-partner pilots по x402/agent-wallet pipeline. HSM, PostgreSQL/Redis, SSO и Stripe остаются отдельными enterprise/SaaS gates.
 
 ## 8. Риски и обходные пути
 
@@ -196,7 +213,7 @@ flowchart TD
 | Enterprise-цикл долог | Team-tier + консалтинг + платный пилот финансируют разработку |
 | Смена платёжного рельса | Protocol-agnostic; новый adapter, не переписывание |
 | Размывание фокуса (72 репо, 20+ открытых PR) | Карта §4; новые идеи = pack/adapter; заморозка стека 69–83; merge-очередь |
-| Local-disk ключи без KMS | KMS/HSM-путь в §5 до enterprise-продаж |
+| Local-disk ключи без KMS | Vault Transit adapter in progress; live Vault validation, tenant rotation runbook and HSM-backed custody proof are still required before enterprise claims |
 
 ## 9. Ответ на главный вопрос
 
