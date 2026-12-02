@@ -196,14 +196,14 @@ flowchart TD
 | 4 | Tenant-изоляция + API-ключи + rate limits | 🟡 Basic: tenant API keys + per-tenant SQLite + in-process token bucket; no PostgreSQL/Redis/distributed limits yet |
 | 5 | Verigate Console MVP | 🟡 Basic payment-check UI only; no full organization/user/policy/key admin console |
 | 6 | Браузерная offline-проверка Ed25519-receipt | ✅ `ui/verify.html` + WebCrypto verifier; browser automation coverage remains limited |
-| 7 | Agent SDK ≤5 строк | ✅ SDK in main; PR #112 fixed fixture; six SDK tests pass in 753-test main suite and post-merge CI is green |
+| 7 | Agent SDK ≤5 строк | ✅ SDK in main; PR #112 fixed fixture; six SDK tests pass in 763-test main suite and post-merge CI is green |
 | 8 | Session-Channel adapter (MPP) | 🟡 Implemented with bounded streaming/tests; on-chain settlement remains caller callback, not a Verigate funds transfer |
 | 9 | Landing + тарифы | 🟡 Static landing/pricing exists; SDK snippet now matches the real callable SDK; no validated sales/contact workflow yet |
 | 10 | Metered-биллинг (Stripe) | 🔴 Usage reporter contract only; no verified Stripe checkout/subscription/webhook/invoice lifecycle |
 
 **Merge-дисциплина:** стек PR #69–83 (wallet-governance) заморожен до закрытия Дней 3–10; PR #88 (break import cycle) — кандидат в следующую merge-очередь после hosted-MVP. Дополнительно действует обязательный merge gate из checkpoint выше: ни один PR не вливается с красным или pending `test` job; после каждого merge-каскада проверяется актуальный `main` tip.
 
-Следующий этап: (1) Vault Transit KMS adapter + live integration/rotation drill; (2) клиентский Evidence Export flow поверх существующего ProofPackage/Authority Proof v1; (3) conformance vectors + stable SDK integration guide; (4) 2–3 paid design-partner pilots по x402/agent-wallet pipeline. HSM, PostgreSQL/Redis, SSO и Stripe остаются отдельными enterprise/SaaS gates.
+Следующий этап: (1) live Vault Transit integration + key-rotation/recovery drill для issuer key; (2) клиентский Evidence Export flow поверх существующего ProofPackage/Authority Proof v1; (3) conformance vectors + stable SDK integration guide; (4) 2–3 paid design-partner pilots по x402/agent-wallet pipeline. Отдельно: перенести governance signing в KMS; HSM, PostgreSQL/Redis, SSO и Stripe остаются отдельными enterprise/SaaS gates.
 
 ## 8. Риски и обходные пути
 
