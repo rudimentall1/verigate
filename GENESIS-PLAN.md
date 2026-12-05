@@ -266,3 +266,12 @@ flowchart TD
 ## 9. Ответ на главный вопрос
 
 *«Если Verigate станет мировым стандартом через 10 лет, что должно существовать сегодня?»* — Протокол, который нельзя «отозвать»: MIT-ядро с fail-closed семантикой, независимо проверяемые доказательства, живой track-record честно размеченных результатов (живой USDC-трансфер верифицирован 2026-12-01), и hosted-сервис, продающий CFO контроль до исполнения и комплаенс после. Всё остальное — packs и adapters поверх.
+
+
+## 2026-12-05 — Browser ProofPackage verifier status note (status only; roadmap unchanged)
+
+- The browser ProofPackage work remains on `feature/browser-proof-package-verify`; no change to the existing roadmap, product priorities, merge discipline, trust requirements or adoption criteria is made by this note.
+- CI run [47513323928](https://github.com/rudimentall1/verigate/actions/runs/47513323928) passed `container`, `test`, and `anna-ui`, and passed fixture export after the exporter indentation repair. The `contracts` job then failed in the new negative-test harness: 3/8 tests passed; the failures exposed test adapter assumptions (`Set` normalization and access to a module-scoped SHA helper).
+- Commit `0ccc2f1b50e744c21d6a454b753b5176e47d308f` corrects those test-harness assumptions without changing verifier trust or authorization behavior.
+- Exact-head CI run [47513621748](https://github.com/rudimentall1/verigate/actions/runs/47513621748) was queued at the time of this note. Therefore browser negative-test CI is still **pending**; the browser reference-vector result remains a separate user-run 17/17 result, with governance policy pin explicitly **NOT PINNED**.
+- Continue the existing Day 6 gate as already defined: exact-head green CI, reproducible standalone browser artifact/build path, complete diff review, then a separate follow-up PR. No roadmap status is promoted on the basis of a queued run.
