@@ -1,6 +1,42 @@
 # Commercial pilot context
 
-## Current branch
+## 2026-12-05 — Browser ProofPackage verifier merged; negative-test gate in progress
+
+**Merged (verified):**
+- PR #119 (Browser ProofPackage verifier, authority-proof-v1) merged into `main`
+  at 2026-12-05T09:50Z. Post-merge `main` CI run `47506286087`: all four jobs
+  green at HEAD `e7bcc93859e05661471e12a3a37fadc8b487a1f3`.
+
+**Added on `feature/browser-proof-package-verify` after the merge:**
+- `tests/verify-package-negative.test.mjs`: eight fail-closed browser-verifier
+  tests — positive control, tampered intent payload, wrong pinned issuer key,
+  altered manifest signature, wrong governance pin, correct governance pin
+  (must report PINNED), malformed JSON, removed graph edge. The fixture is
+  parsed only through the verifier's own `parseCanonicalJSON` so Python numeric
+  tokens (e.g. `1.0`) survive round-trips.
+- `scripts/export_browser_proof_fixture.py`: generates
+  `tests/fixtures/authority-lifecycle-proof-package.json` in CI by reusing the
+  proven `VerigateReferenceLifecycleTest._valid_manifest()` path from
+  `tests/test_proof_package.py`. The first draft of this script used invented
+  core APIs and was replaced; only the reference-lifecycle path is trusted.
+- `.github/workflows/ci.yml` `contracts` job now exports the fixture and runs
+  both browser verifier test files.
+
+**Status of the negative-test gate:**
+- CI on the fixture-script fix (`782fdfe`) and the test rewrite (`0942a09`)
+  must be green before this follow-up work is proposed for merge into `main`.
+- The first attempt at this gate (commit `f4014ea`) failed the `contracts` job
+  because the fixture did not exist and the fixture script did not run; both
+  causes are addressed by the commits above.
+
+**Governance pinning remains an explicit limitation:**
+- The browser verifier still reports `governance_policy_pinned = NOT PINNED`
+  unless a trusted policy digest is supplied. The negative tests now prove the
+  pin path itself (wrong pin fails closed, correct pin reports PINNED), but the
+  production pinning workflow (out-of-band digest distribution) is still a
+  separate task.
+
+## Current pilot branch
 
 - Branch: `pilot/hosted-usdc-authorizations`
 - Baseline `main`: `0c9e9393e6b7621994e00abbfee0c7e74aa85094`
@@ -100,7 +136,7 @@ Grok's suggested pilot duration was approximately two weeks. Its initial price r
 
 ## Latest work and verification
 
-- Latest branch head at context update: see GitHub branch `pilot/hosted-usdc-authorizations`.
+- Latest branch head at context update: `feature/browser-proof-package-verify` at `0942a090f32dc8797d3b6c976b20a5225864a1c9`; CI status must be confirmed on GitHub Actions before any merge.
 - Earlier CI runs on commits `6c8952a` and `e120252` failed in `test_hosted_usdc_e2e.py`. The test fixture had three issues: it built its token allowlist from the untrusted request, used a payment above the initial probation authority ceiling, and expected the wrong exception type for expired authorization. The recipient test also needed to distinguish a valid caller-selected recipient from post-signing tampering.
 - These test-fixture issues were corrected in subsequent branch commits. New CI runs have been triggered; their final results must be checked before declaring the suite green.
 - No local test run has been performed by this assistant. GitHub Actions is the verification source for the pushed commits.
