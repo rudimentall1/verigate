@@ -56,6 +56,19 @@ jobs:
       - name: Install contract tooling
         run: npm ci
 
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+
+      - name: Install test dependencies
+        run: pip install -r requirements.txt
+
+      - name: Export authority-lifecycle ProofPackage fixture for browser verifier
+        run: PYTHONPATH=. python3 scripts/export_browser_proof_fixture.py
+
+      - name: Browser ProofPackage verifier negative (fail-closed) tests
+        run: node --test tests/verify-package-negative.test.mjs
+
       - name: Browser ProofPackage verifier regression tests
         run: node --test tests/verify-package-canonical.test.mjs
 
