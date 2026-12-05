@@ -492,3 +492,24 @@ This section supersedes earlier "unmerged/pending" statements above where they c
 - `GENESIS-PLAN.md` — живой Genesis checkpoint и MVP gate
 - `ui/BROWSER-VERIFY-PACKAGE.md`
 - `ui/verify-package-README.md`
+
+
+## 2026-12-05 — Browser ProofPackage verifier CI continuation
+
+### Verified repository/CI state
+- Follow-up work remains isolated on `feature/browser-proof-package-verify`. No changes were made to `main`, no PR was merged, and no production services, credentials or live funds were touched.
+- Commit `ef36d8929be3a9292c1b1f93a9863f52cb5a96a0` fixed an indentation error in `scripts/export_browser_proof_fixture.py`. CI run [47513323928](https://github.com/rudimentall1/verigate/actions/runs/47513323928) confirmed the exporter step passed and the `container`, `test`, and `anna-ui` jobs passed.
+- The same run failed in `Browser ProofPackage verifier negative (fail-closed) tests`: 3/8 passed, 5/8 failed. The failures were in the Node test harness, not evidence that verifier checks accepted a forged package:
+  - The correct-governance-pin test passed a string where `governancePolicyTrustAnchor()` expects the normalized `Set` returned by `normalizeTrustedPolicyDigests()` (`tr.has is not a function`).
+  - Mutation serialization called `context.sha`, but `sha` is a module lexical binding and is not exposed as a global property (`context.sha is not a function`).
+- Follow-up commit `0ccc2f1b50e744c21d6a454b753b5176e47d308f` fixes only the test adapter: it obtains the verifier's lexical `sha` function with `vm.runInContext("sha", context)` and normalizes the governance pin through the verifier's own normalizer before verification.
+- CI run [47513621748](https://github.com/rudimentall1/verigate/actions/runs/47513621748) was queued when this checkpoint was written. Its outcome is **pending**, not passed. No local execution is claimed.
+
+### Next verification gates
+1. Inspect run 47513621748. Require the fixture export, all 8 negative tests, canonical tests and every other workflow job to pass on the exact head.
+2. If any test still fails, repair the harness or verifier defect without weakening trust-anchor, signature, graph-integrity or fail-closed checks; rerun CI.
+3. Only after exact-head CI is green, review the complete branch diff and create a separate follow-up PR to `main`. PR #119 was already merged earlier; do not recreate or merge it again.
+4. Keep `governance_policy_pinned = NOT PINNED` as the truthful result unless an independently trusted governance digest is actually supplied. The reference browser run's 17/17 checks do not establish an external governance pin.
+5. Do not deploy, provision production keys, broadcast live transactions or merge without the applicable review/authorization gates.
+
+**Scope note:** this entry records observed repository and CI facts only. It does not replace, reprioritize or relax the existing product roadmap, merge discipline, security requirements or adoption milestones.
