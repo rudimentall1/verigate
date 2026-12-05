@@ -432,6 +432,21 @@ Revoking an identity or capability prevents future authorizations. It does not s
 
 Payment and x402 remain backward-compatible adapters while this general authority model expands to API, MCP, cloud, database, EVM, Solana and other execution environments.
 
+### Browser ProofPackage verification milestone — 2026-12-02
+
+Genesis 2.0 now has browser-side verifier source for the complete `verigate-proof-package-v1` authority-lifecycle package. A locally generated standalone reference page uses WebCrypto Ed25519 and fails closed: partial verification is never reported as valid. The page itself and its build script still need to be committed for clean-checkout reproducibility; the browser test was local-only, with package, issuer public key and optional governance-policy pins remaining in the page.
+
+The checked-in reference package was verified in the browser with **VALID** and **17/17 checks passing**, including issuer signature, graph integrity, governance quorum, historical attestor authority, authorization, execution, outcome attestation, learning and post-learning authority.
+
+Reference evidence:
+- Root digest: `acf48b1bf734d0d71930bd53e6d319dd347ccd335d2b089f0c1b64fe82dd988d`
+- Package SHA-256: `093ffac6800185a8c05597de3bb3009173f8161b6179d300eef294834f0145cd`
+- Assertion-set SHA-256: `db44c24b4e52d08a071df5f0dfe86232302430a3f6e4581d93f8842841ed1161`
+
+**Trust limitation:** the reference result is `governance_policy_pinned = NOT PINNED`. The governance quorum and embedded policy were checked cryptographically, but the governor roster was not anchored to an independently supplied trusted digest. Do not describe this run as independently pinned governance.
+
+The browser Base64 decoder fix is covered by **8/8 Node regression tests**, including valid padded/unpadded input, whitespace, malformed input, and the 32-byte Ed25519 public key. Adversarial browser tests for package, key, signature and governance-pin substitution remain the next verification step.
+
 ## Roadmap
 
 The core Genesis 2.0 protocol is now in proof/demo hardening rather than feature accumulation.

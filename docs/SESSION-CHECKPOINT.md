@@ -1,6 +1,6 @@
 # Verigate — Current Working Checkpoint
 
-**Updated:** 2026-11-24  
+**Updated:** 2026-12-02  
 **Repository:** https://github.com/rudimentall1/verigate  
 **Purpose:** current engineering handoff and next verifiable work. This file supersedes neither release evidence nor the product/security specifications; those remain in their owning documents.
 
@@ -444,3 +444,51 @@ This section supersedes earlier "unmerged/pending" statements above where they c
 - PR #81's P3 checkpoint wording finding was fixed: the document now says the rebase onto `main` is complete. Its review thread is resolved. Updated-head CI run [45357618214](https://github.com/rudimentall1/verigate/actions/runs/45357618214) has Python, contracts and container jobs passed; Anna UI E2E was still running at last poll.
 - PR #81 was re-reviewed on the updated head `d15ad99...`; the new review request is pending.
 - PR #69 remains stacked on the pre-final #68 head and is not ready to rebase or merge until #68 lands. Its source review found rotation reactivating revoked state, sorting before validating chronological input, and unguarded numeric-to-float conversions in `core/attestor_history.py`.
+
+
+## 2026-12-02 — Browser ProofPackage verifier milestone
+
+### Branch and scope
+
+- Work is recorded on `feature/browser-proof-package-verify`; no changes were made to `main`, no PR was merged, and no production service or live credential was touched.
+- The browser verifier uses the existing authority-lifecycle proof pipeline. The UI reports `VALID` only after the complete pipeline succeeds; partial verification is fail-closed.
+- The browser run was performed against the reference package in a locally generated standalone browser page. The page makes no remote network calls; the ProofPackage, issuer key and optional governance pins remain in the browser. The generated HTML and its build script are not yet committed, so clean-checkout reproducibility remains a merge gate.
+
+### Implementation and regression coverage
+
+- Fixed `ui/verify-package-crypto.js` Base64 decoding. The previous length check rejected valid padded encodings, including the 44-character Base64 representation of a 32-byte Ed25519 public key.
+- The corrected decoder accepts valid padded and unpadded Base64, strips permitted whitespace, and rejects malformed lengths, padding and characters.
+- Added regression coverage in `tests/verify-package-canonical.test.mjs` for the 32-byte Ed25519 key, padded/unpadded values, whitespace and malformed inputs.
+- User-run Node test result: **8 tests passed, 0 failed**.
+
+### Browser reference-vector result
+
+- User-run browser result: **VALID — all authority-proof-v1 checks passed**.
+- All 17 checks passed: `package_integrity`, `manifest_integrity`, `trust_anchor`, `issuer_signature`, `graph_integrity`, `authority_protocol`, `governance_quorum`, `governance_policy_trust_anchor`, `historical_attestor_authority`, `authorization`, `execution`, `historical_authority`, `historical_authority_semantics`, `outcome_attestation_signature`, `outcome`, `learning`, and `post_learning_authority`.
+- Root digest: `acf48b1bf734d0d71930bd53e6d319dd347ccd335d2b089f0c1b64fe82dd988d`.
+- Package SHA-256: `093ffac6800185a8c05597de3bb3009173f8161b6179d300eef294834f0145cd`.
+- Assertion-set SHA-256: `db44c24b4e52d08a071df5f0dfe86232302430a3f6e4581d93f8842841ed1161`.
+
+### Trust boundary — do not overstate
+
+- Browser output: `governance_policy_pinned = NOT PINNED`.
+- The embedded governance policy fingerprint, member signatures, roles, quorum and historical validity passed internal cryptographic verification. However, no independent trusted policy digest was supplied; the governor roster is therefore not independently trusted by this run.
+- The `governance_policy_trust_anchor` check being `PASS` means the optional pinning evaluation did not fail. It does **not** mean an external policy pin existed.
+- The issuer public key was supplied to the page and matched the manifest. For real-world verification, the issuer key must be obtained independently through a trusted channel.
+
+### Remaining work
+
+1. Run browser negative tests: mutate a package field, substitute the issuer public key, alter the manifest signature, and supply an incorrect governance-policy digest. Every case must return `INVALID` or fail the corresponding trust check; no partial result may show `VALID`.
+2. Run the exact branch CI after these commits and record the result against the final head SHA. Do not infer CI success from local Node tests.
+3. Commit the standalone HTML page and its build script; run browser negative tests and final-head CI. Keep the work on this feature branch until all gates pass. Do not merge to `main` yet.
+
+### Files updated for this milestone
+
+- `ui/verify-package-crypto.js`
+- `tests/verify-package-canonical.test.mjs`
+- `docs/verigate-authority-proof-v1.md`
+- `README.md` — Genesis architecture milestone
+- `docs/SESSION-CHECKPOINT.md`
+- `GENESIS-PLAN.md` — живой Genesis checkpoint и MVP gate
+- `ui/BROWSER-VERIFY-PACKAGE.md`
+- `ui/verify-package-README.md`

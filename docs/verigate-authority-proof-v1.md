@@ -83,6 +83,23 @@ checks
 
 `valid=true` MUST mean all applicable protocol checks passed. Partial verification MUST NOT be reported as valid.
 
+## Browser ProofPackage verifier
+
+The browser verifier source in `ui/verify-package-crypto.js` and `ui/verify-package-verify.js` implements the same fail-closed authority-lifecycle verification contract using WebCrypto Ed25519. The locally generated standalone reference page accepts the ProofPackage JSON, issuer public key (base64), and optional trusted governance policy SHA-256 digests. The generated HTML page and its build script still need to be committed so the page can be reproduced from a clean checkout. Verification is performed locally in the browser; the package and supplied trust inputs are not sent to a service. The UI MUST report `VALID` only after every applicable verification stage succeeds.
+
+The issuer public key MUST still be obtained from an independent trusted channel. Matching the supplied key to the manifest is a trust-anchor check; it does not make an untrusted key trustworthy.
+
+For the reference vector, the browser run on 2026-12-02 returned `VALID` with all 17 reported checks passing: package integrity, manifest integrity, issuer trust anchor, issuer signature, graph integrity, authority protocol, governance quorum, governance policy trust-anchor evaluation, historical attestor authority, authorization, execution, historical authority and semantics, outcome attestation signature, outcome, learning, and post-learning authority.
+
+That reference run reported `governance_policy_pinned = NOT PINNED`. This is an explicit trust limitation, not a failed cryptographic check: the embedded governance policy and its quorum signatures were internally validated, but the governor roster was not independently anchored. For an independently trusted governance roster, supply the policy digest through a separate trusted channel. A `PASS` for the policy-trust-anchor evaluation MUST NOT be presented as an externally pinned policy when no trusted digest was supplied.
+
+Reference digests:
+- Root digest: `acf48b1bf734d0d71930bd53e6d319dd347ccd335d2b089f0c1b64fe82dd988d`
+- Package SHA-256: `093ffac6800185a8c05597de3bb3009173f8161b6179d300eef294834f0145cd`
+- Assertion-set SHA-256: `db44c24b4e52d08a071df5f0dfe86232302430a3f6e4581d93f8842841ed1161`
+
+The browser Base64 decoder MUST accept valid padded and unpadded Base64, ignore permitted whitespace, and reject malformed lengths, padding, and characters. Regression tests cover the 32-byte Ed25519 public key and these Base64 cases.
+
 ## Reference test vector
 
 The repository's `examples/authority-proof/authority-proof.json` is the reference authority-lifecycle test vector. `examples/authority-proof/issuer.pub` is its issuer trust anchor.
