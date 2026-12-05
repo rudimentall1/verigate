@@ -61,13 +61,14 @@ async function openMutablePackage() {
   const context = makeContext();
   await loadVerifierStack(context);
   const root = context.parseCanonicalJSON(raw).value;
+  const sha = vm.runInContext("sha", context);
   return {
     context,
     root,
     canon: (x) => context.canon(x),
     serializeEnvelope: async (pkg) => {
-      pkg.manifest_sha256 = await context.sha(pkg.manifest);
-      const digest = await context.sha(pkg);
+      pkg.manifest_sha256 = await sha(pkg.manifest);
+      const digest = await sha(pkg);
       return '{"package":' + context.canon(pkg) + ',"package_sha256":"' + digest + '"}';
     },
   };
@@ -160,7 +161,8 @@ test("correct governance policy digest pin verifies VALID and marks PINNED", asy
   }
   assert.ok(pin && pin.length === 64, "fixture must expose a governance policy digest");
 
-  const result = await mut.context.verifyProofPackage(raw, issuerKey, pin);
+  const trustedPolicyDigests = mut.context.normalizeTrustedPolicyDigests(pin);
+  const result = await mut.context.verifyProofPackage(raw, issuerKey, trustedPolicyDigests);
   assert.equal(result.valid, true, JSON.stringify(result, null, 2));
   const gov = result.checks.governance_policy_trust_anchor;
   assert.equal(gov.valid, true);
