@@ -1,0 +1,72 @@
+replicaCount: 1
+
+image:
+  # For Yandex Cloud Marketplace, set registry/name to the publisher registry
+  # path described in marketplace/yandex-cloud-kubernetes-spec.example.yaml.
+  registry: cr.yandex
+  name: "REPLACE_WITH_REGISTRY_ID/rudimentall1/verigate/verigate"
+  tag: "0.1.0"
+  pullPolicy: IfNotPresent
+
+imagePullSecrets: []
+
+nameOverride: ""
+fullnameOverride: ""
+
+service:
+  type: ClusterIP
+  port: 8000
+
+secrets:
+  # Create this Kubernetes Secret before installation. Do not put credentials
+  # or issuer-key passphrases in Helm values or a Marketplace product spec.
+  existingSecret: verigate-secrets
+  apiKeysKey: api-keys
+  keyPassphraseKey: key-passphrase
+
+persistence:
+  data:
+    size: 5Gi
+    accessModes:
+      - ReadWriteOnce
+    storageClassName: ""
+  keys:
+    size: 1Gi
+    accessModes:
+      - ReadWriteOnce
+    storageClassName: ""
+
+podAnnotations: {}
+
+podSecurityContext:
+  seccompProfile:
+    type: RuntimeDefault
+
+containerSecurityContext:
+  allowPrivilegeEscalation: false
+  capabilities:
+    drop:
+      - ALL
+
+resources:
+  requests:
+    cpu: 100m
+    memory: 256Mi
+  limits:
+    cpu: "1"
+    memory: 1Gi
+
+probes:
+  startup:
+    periodSeconds: 5
+    failureThreshold: 24
+  readiness:
+    periodSeconds: 10
+    failureThreshold: 6
+  liveness:
+    periodSeconds: 20
+    failureThreshold: 3
+
+nodeSelector: {}
+tolerations: []
+affinity: {}

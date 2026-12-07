@@ -1,0 +1,101 @@
+{{- if ne (int .Values.replicaCount) 1 -}}
+{{- fail "Verigate currently requires exactly one replica: SQLite and local issuer-key files are single-writer state." -}}
+{{- end }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "verigate.fullname" . }}
+  labels:
+    {{- include "verigate.labels" . | nindent 4 }}
+spec:
+  replicas: 1
+  # SQLite and local issuer-key files are single-writer state. Keep one pod
+  # and use Recreate to avoid overlapping writers during upgrades.
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      {{- include "verigate.selectorLabels" . | nindent 6 }}
+  template:
+    metadata:
+      annotations:
+        {{- toYaml .Values.podAnnotations | nindent 8 }}
+      labels:
+        {{- include "verigate.selectorLabels" . | nindent 8 }}
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        {{- toYaml .Values.podSecurityContext | nindent 8 }}
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      containers:
+        - name: verigate
+          image: {{ printf "%s/%s:%s" .Values.image.registry .Values.image.name .Values.image.tag | quote }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          securityContext:
+            {{- toYaml .Values.containerSecurityContext | nindent 12 }}
+          ports:
+            - name: http
+              containerPort: 8000
+              protocol: TCP
+          env:
+            - name: VERIGATE_ENV
+              value: production
+            - name: VERIGATE_REQUIRE_AUTH
+              value: "1"
+            - name: VERIGATE_REQUIRE_SIGNED_INTENT
+              value: "1"
+            - name: VERIGATE_REQUIRE_ENCRYPTED_KEY
+              value: "1"
+            - name: VERIGATE_POLICY
+              value: /app/policies/default.yaml
+            - name: VERIGATE_DB
+              value: /app/data/verigate.db
+            - name: VERIGATE_PRIVATE_KEY
+              value: /app/keys/issuer.key
+            - name: VERIGATE_PUBLIC_KEY
+              value: /app/keys/issuer.pub
+            - name: VERIGATE_API_KEYS
+              valueFrom:
+                secretKeyRef:
+                  name: {{ required "secrets.existingSecret must name a pre-created Kubernetes Secret" .Values.secrets.existingSecret | quote }}
+                  key: {{ .Values.secrets.apiKeysKey | quote }}
+            - name: VERIGATE_KEY_PASSPHRASE
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.secrets.existingSecret | quote }}
+                  key: {{ .Values.secrets.keyPassphraseKey | quote }}
+          volumeMounts:
+            - name: data
+              mountPath: /app/data
+            - name: keys
+              mountPath: /app/keys
+          startupProbe:
+            httpGet:
+              path: /health
+              port: http
+            periodSeconds: {{ .Values.probes.startup.periodSeconds }}
+            failureThreshold: {{ .Values.probes.startup.failureThreshold }}
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: http
+            periodSeconds: {{ .Values.probes.readiness.periodSeconds }}
+            failureThreshold: {{ .Values.probes.readiness.failureThreshold }}
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: http
+            periodSeconds: {{ .Values.probes.liveness.periodSeconds }}
+            failureThreshold: {{ .Values.probes.liveness.failureThreshold }}
+          resources:
+            {{- toYaml .Values.resources | nindent 12 }}
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: {{ include "verigate.fullname" . }}-data
+        - name: keys
+          persistentVolumeClaim:
+            claimName: {{ include "verigate.fullname" . }}-keys

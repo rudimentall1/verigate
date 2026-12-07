@@ -1,0 +1,14 @@
+# Example only. Replace <registry-id> and version tags after publishing
+# the chart and image into the Yandex Cloud Marketplace publisher registry.
+name: "Verigate"
+helm_charts:
+  - name: "cr.yandex/<registry-id>/rudimentall1/verigate/verigate"
+    tag: "0.1.0"
+    images:
+      - registry: image.registry
+        name_without_registry: image.name
+        tag: image.tag
+    reuse_values: true
+requirements:
+  min_k8s_version: ">=1.24"
+private_artifacts: false
