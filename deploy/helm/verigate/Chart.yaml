@@ -1,0 +1,17 @@
+apiVersion: v2
+name: verigate
+description: Agent Authority Control Plane for deterministic authorization and execution-boundary enforcement.
+type: application
+version: 0.1.0
+appVersion: "0.1.0"
+home: https://github.com/rudimentall1/verigate
+sources:
+  - https://github.com/rudimentall1/verigate
+keywords:
+  - ai-agents
+  - authorization
+  - agent-security
+  - policy-enforcement
+  - audit-evidence
+maintainers:
+  - name: rudimentall1

@@ -1,0 +1,33 @@
+{{- if .Values.persistence.enabled }}
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: {{ include "verigate.fullname" . }}-data
+  labels:
+    {{- include "verigate.labels" . | nindent 4 }}
+spec:
+  accessModes:
+    {{- toYaml .Values.persistence.data.accessModes | nindent 4 }}
+  resources:
+    requests:
+      storage: {{ .Values.persistence.data.size }}
+  {{- with .Values.persistence.data.storageClassName }}
+  storageClassName: {{ . | quote }}
+  {{- end }}
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: {{ include "verigate.fullname" . }}-keys
+  labels:
+    {{- include "verigate.labels" . | nindent 4 }}
+spec:
+  accessModes:
+    {{- toYaml .Values.persistence.keys.accessModes | nindent 4 }}
+  resources:
+    requests:
+      storage: {{ .Values.persistence.keys.size }}
+  {{- with .Values.persistence.keys.storageClassName }}
+  storageClassName: {{ . | quote }}
+  {{- end }}
+{{- end }}
