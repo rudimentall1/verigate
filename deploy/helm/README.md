@@ -75,6 +75,20 @@ route is intentionally public for Kubernetes probes. Review
 [security configuration](../docs/security-configuration.md) before exposing
 the service to other workloads.
 
+## Package the chart for Yandex Cloud
+
+From the repository root:
+
+```bash
+helm package deploy/helm/verigate
+helm push verigate-0.1.0.tgz oci://cr.yandex/<registry-id>/rudimentall1/verigate
+```
+
+The resulting chart path is
+`cr.yandex/<registry-id>/rudimentall1/verigate/verigate`, matching the
+Marketplace product specification example. Upload the image and chart to the
+publisher registry and replace all placeholders before submitting the product.
+
 ## Yandex Cloud Marketplace
 
 See [the product specification example](marketplace/yandex-cloud-kubernetes-spec.example.yaml)

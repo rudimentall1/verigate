@@ -2,7 +2,7 @@
 # the chart and image into the Yandex Cloud Marketplace publisher registry.
 name: "Verigate"
 helm_charts:
-  - name: "cr.yandex/<registry-id>/rudimentall1/verigate/chart"
+  - name: "cr.yandex/<registry-id>/rudimentall1/verigate/verigate"
     tag: "0.1.0"
     images:
       - registry: image.registry
