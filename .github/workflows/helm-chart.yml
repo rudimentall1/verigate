@@ -23,6 +23,12 @@ jobs:
         run: helm lint deploy/helm/verigate --strict
       - name: Render Kubernetes manifests
         run: helm template verigate deploy/helm/verigate --namespace verigate > "$RUNNER_TEMP/verigate-rendered.yaml"
+      - name: Reject unsupported multi-replica configuration
+        run: |
+          if helm template verigate deploy/helm/verigate --set replicaCount=2 >/dev/null 2>&1; then
+            echo "::error::Verigate chart must reject multi-replica SQLite/key storage"
+            exit 1
+          fi
       - name: Check rendered manifests
         run: |
           python3 - "$RUNNER_TEMP/verigate-rendered.yaml" <<'PY'
@@ -43,6 +49,7 @@ jobs:
           assert container["env"] and any(entry["name"] == "VERIGATE_REQUIRE_AUTH" and entry["value"] == "1" for entry in container["env"])
           assert any(entry["name"] == "VERIGATE_REQUIRE_SIGNED_INTENT" and entry["value"] == "1" for entry in container["env"])
           assert any(entry["name"] == "VERIGATE_REQUIRE_ENCRYPTED_KEY" and entry["value"] == "1" for entry in container["env"])
-          assert all(mount["mountPath"] in {"/app/data", "/app/keys"} for mount in container["volumeMounts"])
+          assert {mount["mountPath"] for mount in container["volumeMounts"]} == {"/app/data", "/app/keys"}
+          assert all(volume.get("persistentVolumeClaim") for volume in pod["volumes"])
           assert pod["automountServiceAccountToken"] is False
           PY

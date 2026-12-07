@@ -1,4 +1,3 @@
-{{- if .Values.persistence.enabled }}
 apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:
@@ -30,4 +29,3 @@ spec:
   {{- with .Values.persistence.keys.storageClassName }}
   storageClassName: {{ . | quote }}
   {{- end }}
-{{- end }}
